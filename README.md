@@ -112,7 +112,7 @@ env = { ORDERLY_BIN = "/Users/you/.local/bin/orderly" }
 
 ## Tools
 
-The default `core` profile registers 15 tools:
+The default `core` profile registers 16 tools:
 
 | Tool | Kind | Purpose |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ The default `core` profile registers 15 tools:
 | `positions_close` | write | Reduce-only market close |
 | `leverage_get` | read | Read current leverage |
 | `leverage_set` | write | Change leverage |
-| `orderly_commands` / `orderly_run` | meta | Full CLI coverage |
+| `orderly_commands` / `orderly_read` / `orderly_run` | meta | Full CLI coverage; `orderly_read` is read-only |
 
 Everything else — algo/TP-SL orders, batch orders, Predict, trades, funding,
 history, symbols, fee tiers — is reached through the escape hatch:
@@ -151,17 +151,18 @@ control the **dedicated** tool surface only; by default the escape hatch still
 reaches every allowed command. Set `ORDERLY_MCP_STRICT_PROFILE=1` to restrict
 `orderly_run` to the selected profile as well. Because it *can* mutate,
 `orderly_run` is annotated non-read-only; reads routed through it may trigger an
-extra client confirmation. Prefer the dedicated read tools for listings.
+extra client confirmation. Use `orderly_read` for reads: it runs the same policy,
+rejects mutating commands and is annotated read-only.
 
 Profiles add dedicated tools for domains:
 
 | `ORDERLY_MCP_PROFILE` | Tools |
 | --- | --- |
-| `core` (default) | 15 |
-| `predict` | core + all six Predict tools, including `predict_round` (21) |
-| `algo` | core + `algo_order_place`, `algo_order_cancel`, `algo_order_list` (18) |
-| `all` | every reviewed read command + every allowed trading mutation (67) |
-| `full` | `all` + `withdraw`, `faucet_usdc`, `faucet_account` (70; `faucet_account` requires CLI v2.1.0+) |
+| `core` (default) | 16 |
+| `predict` | core + all six Predict tools, including `predict_round` (22) |
+| `algo` | core + `algo_order_place`, `algo_order_cancel`, `algo_order_list` (19) |
+| `all` | every reviewed read command + every allowed trading mutation (68) |
+| `full` | `all` + `withdraw`, `faucet_usdc`, `faucet_account` (71; `faucet_account` requires CLI v2.1.0+) |
 
 ## Safety model
 
@@ -221,9 +222,16 @@ Errors include the CLI stderr and a hint based on the error kind:
 | Authentication | Check `auth_list` / set up a key with the CLI |
 | Transient | Retry after a delay |
 | Multiple accounts | Pass `account=<id>` or set `ORDERLY_MCP_ACCOUNT` |
+| Faucet limit | The testnet faucet is limited per account; use another funded account or wait |
+| Settle PnL limit | One request every 10 minutes |
+| Predict minimum / position | Increase shares to meet the round minimum, or read the binary position first |
 
 The CLI exit codes are `2` usage, `3` auth, `4` trading rejection and `5`
-transient. The MCP adds the account/network context and does not retry mutations.
+transient. Business limits and Predict position errors are also recognized from
+their message, so they are not misreported as malformed arguments.
+
+Predict positions below the round's $1 minimum notional cannot be closed and
+settle at expiry. Position reads can lag a moment after a fill.
 
 Resources: `orderly://schema`, `orderly://accounts`, `orderly://config`,
 `orderly://guide`.

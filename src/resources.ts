@@ -92,12 +92,14 @@ Key and wallet management is intentionally not exposed as MCP tools.
 
 ## Commands without a dedicated tool
 
-Use the two meta-tools:
+Use the meta-tools:
 
 1. \`orderly_commands({ query, offset, limit })\` returns the exact command name,
    usage, argument names, enums and required flags. Results are paginated.
-2. \`orderly_run({ command, args, network })\` executes it with structured
-   arguments. A top-level \`network\` overrides the server default.
+2. \`orderly_read({ command, args, network })\` runs a read-only command. It
+   rejects mutations and is annotated read-only.
+3. \`orderly_run({ command, args, network })\` runs any allowed command with
+   structured arguments. A top-level \`network\` overrides the server default.
 
 Examples of commands reached this way: \`algo_order_place\`, \`order_get\`,
 \`order_edit\`, \`trades\`, \`funding_rates\`, \`symbols\`, \`fee_tier\`,
@@ -107,13 +109,21 @@ Batch responses include per-item \`success\` flags; the MCP reports a partial
 failure as an error. Output larger than \`ORDERLY_MCP_MAX_OUTPUT\` is rejected
 instead of returned as truncated JSON.
 
+## Predict limits
+
+- Predict positions below the round's $1 minimum notional cannot be closed; they
+  settle at expiry.
+- Position quantities can lag a moment after a fill. Re-read before closing.
+- A sell or close below the minimum is rejected even with \`dry_run\`.
+
 ## Testnet faucet
 
 \`faucet_account\` (full profile) credits the Orderly account directly and can
 wait for the balance. It can take up to 120 seconds, so raise
 \`ORDERLY_MCP_TIMEOUT_MS\` (for example to \`180000\`) before using \`--wait\`.
 \`faucet_account\` requires CLI v2.1.0+; on v2.0.1 use \`faucet_usdc\` with the
-wallet address instead.
+wallet address instead. The faucet is limited per account; an exhausted limit is
+an account state, not a malformed request.
 
 ## Exit codes
 
@@ -124,6 +134,10 @@ wallet address instead.
 | 3 | Authentication | Check \`auth_list\`; set up a key with the CLI |
 | 4 | Trading rejection | Check balance, leverage, symbol and price |
 | 5 | Transient | Retry after a short delay |
+
+Settle PnL is limited to once every 10 minutes. Predict minimum-notional,
+position-size and faucet-limit errors are business errors even when the CLI
+returns a generic exit code; the MCP adds a specific hint.
 
 ## Safety switches
 

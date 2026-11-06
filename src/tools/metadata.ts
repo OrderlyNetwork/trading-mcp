@@ -22,7 +22,7 @@ export const TOOL_METADATA: Record<string, ToolMetadata> = {
   'positions-list': {
     title: 'List open positions',
     description:
-      'List open positions plus account value, free collateral and margin ratios. Use product_type=BINARY for Orderly Predict positions (positive quantity is UP, negative is DOWN).',
+      'List open positions plus account value, free collateral and margin ratios. Use product_type=BINARY for Orderly Predict positions (positive quantity is UP, negative is DOWN). Position quantities can lag a moment after a fill; re-read before closing or sizing a new order.',
   },
   'order-list': {
     title: 'List orders',
@@ -73,12 +73,12 @@ export const TOOL_METADATA: Record<string, ToolMetadata> = {
   'algo-order-place': {
     title: 'Place an algo order',
     description:
-      'Place a STOP, TP_SL, POSITIONAL_TP_SL, TRAILING_STOP or BRACKET order. Returns {"rows":[{"order_id":...}]}. Use algo_order_list to inspect active algo orders.',
+      'Place a STOP, TP_SL, POSITIONAL_TP_SL, TRAILING_STOP or BRACKET order. Conditional flags: STOP and BRACKET require trigger_price; TP_SL, POSITIONAL_TP_SL and BRACKET require tp_trigger_price and/or sl_trigger_price; TRAILING_STOP requires callback_rate (1-15% or 0.01-0.15). POSITIONAL_TP_SL requires quantity=0. Returns {"rows":[{"order_id":...}]}. Use algo_order_list to inspect active algo orders.',
   },
   'broker-status': {
     title: 'Broker status',
     description:
-      'Read DEX/broker registration status for an EVM address. Requires CLI v2.1.1 or newer for DEX API authentication.',
+      'Read DEX/broker registration status for an EVM address. address is required because the MCP runs non-interactively. Requires CLI v2.1.1 or newer for DEX API authentication.',
   },
   'positions-close': {
     title: 'Close a position',
@@ -103,6 +103,16 @@ export const TOOL_METADATA: Record<string, ToolMetadata> = {
   'predict-close': {
     title: 'Close a Predict position',
     description:
-      'Close a full or partial Orderly Predict position with a protected IOC reduce-only order. Omit shares to close the full position. Preview with dry_run=true.',
+      'Close a full or partial Orderly Predict position with a protected IOC reduce-only order. Omit shares to close the full position. Positions below the round $1 minimum notional cannot be closed and settle at expiry. Preview with dry_run=true.',
+  },
+  'settle-pnl': {
+    title: 'Settle PnL',
+    description:
+      'Settle realized PnL into the account balance. The API allows one request every 10 minutes; a second call returns a rate-limit error. Preview with dry_run=true.',
+  },
+  'faucet-account': {
+    title: 'Faucet account',
+    description:
+      'Request testnet USDC for the authenticated account. The faucet is limited per account; an exhausted limit is an account state, not a malformed request.',
   },
 };

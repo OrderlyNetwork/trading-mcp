@@ -8,7 +8,7 @@ schema-driven adapter: discover commands, validate arguments, spawn the CLI.
 
 ```sh
 npm run typecheck     # tsc --noEmit (src + tests)
-npm test              # builds dist/ then runs vitest (59 tests)
+npm test              # builds dist/ then runs vitest (86 tests)
 npm run build
 node dist/index.js doctor
 node dist/index.js tools
@@ -42,7 +42,7 @@ src/
 └── tools/
     ├── generate.ts       # SchemaCommand -> MCP Tool (JSON Schema + annotations)
     ├── metadata.ts       # curated descriptions for core tools
-    ├── manual.ts         # orderly_commands, orderly_run, leverage_get
+    ├── manual.ts         # orderly_commands, orderly_read, orderly_run, leverage_get
     └── status.ts         # orderly_status when the CLI is missing
 ```
 
@@ -71,9 +71,11 @@ Data flow: `orderly schema` at startup → flatten commands → policy filter �
    Debug output goes to `process.stderr` behind `ORDERLY_MCP_DEBUG`.
 8. **`--network` is always passed** with the resolved value. Resolution order:
    per-call `network` → `ORDERLY_MCP_NETWORK` → `~/.orderly-cli/config.json`
-   `defaultNetwork` → testnet. `orderly_run` accepts a top-level `network`; do
-   not drop it.
+   `defaultNetwork` → testnet. `orderly_run` and `orderly_read` accept a
+   top-level `network`; do not drop it.
 9. **Mutations are serialized** through a queue; do not run two at once.
+10. **`orderly_read` must never mutate.** It rejects `mutates: true` commands and
+    stays annotated `readOnlyHint: true`; do not route mutations through it.
 
 ## CLI quirks encoded here
 
@@ -139,6 +141,8 @@ The local CLI HEAD is the tagged v2.1.1 release commit.
 - `test/run.test.ts` — spawn, exit codes, timeout, truncation.
 - `test/mutex.test.ts` — mutation serialization.
 - `test/protocol.test.ts` — real stdio MCP client against the fake CLI.
+- `test/schema.test.ts` — conditional JSON Schema constraints for tools.
+- `test/args-conditional.test.ts` — conditional argument validation.
 
 The fake CLI (`test/fixtures/fake-orderly.mjs`) serves `schema`, echoes argv, and
 simulates failures/timeouts via `FAKE_MODE`. `pretest` runs `npm run build` so the
