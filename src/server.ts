@@ -11,21 +11,63 @@ import { buildTools } from './tools/generate.js';
 import {
   COMMANDS_TOOL,
   LEVERAGE_GET_TOOL,
+  READ_TOOL,
   RUN_TOOL,
   executeCommand,
   handleCommands,
   handleLeverageGet,
+  handleRead,
   handleRun,
 } from './tools/manual.js';
 import { STATUS_TOOL_NAME, handleStatus, statusTool } from './tools/status.js';
 import { RESOURCE_DEFINITIONS, readResource } from './resources.js';
 import { resolveNetwork } from './network.js';
+import { findCommand } from './cli/schema.js';
+import { isCommandAllowed } from './policy.js';
+import { closestNames } from './suggest.js';
 import type { ToolResult } from './types.js';
 import { textResult } from './types.js';
 import { APP_VERSION } from './version.js';
 
 function asCallToolResult(result: ToolResult): CallToolResult {
   return result as CallToolResult;
+}
+
+function expectedToolName(commandPath: string): string {
+  return commandPath === 'leverage'
+    ? 'leverage_set'
+    : commandPath.replace(/-/g, '_');
+}
+
+function unknownToolResult(
+  name: string,
+  tools: Tool[],
+  ctx: ServerContext
+): ToolResult {
+  const command = findCommand(ctx.commands, name);
+  if (command && expectedToolName(command.path) === name) {
+    const decision = isCommandAllowed(command, ctx.config);
+    if (!decision.allowed) {
+      return textResult(
+        `Tool "${name}" is unavailable: ${decision.reason}`,
+        true
+      );
+    }
+    return textResult(
+      `Tool "${name}" is not registered in profile "${ctx.config.profile}". Use orderly_run or orderly_read, or change ORDERLY_MCP_PROFILE.`,
+      true
+    );
+  }
+  const suggestions = closestNames(
+    name,
+    tools.map((tool) => tool.name)
+  );
+  return textResult(
+    `Unknown tool "${name}".${
+      suggestions.length > 0 ? ` Did you mean: ${suggestions.join(', ')}?` : ''
+    }`,
+    true
+  );
 }
 
 function buildInstructions(ctx: ServerContext): string {
@@ -60,6 +102,7 @@ export function createMcpServer(ctx: ServerContext): Server {
         ...generated.map((entry) => entry.tool),
         LEVERAGE_GET_TOOL,
         COMMANDS_TOOL,
+        READ_TOOL,
         RUN_TOOL,
       ]
     : [statusTool()];
@@ -105,6 +148,14 @@ export function createMcpServer(ctx: ServerContext): Server {
             })
           );
         }
+        if (name === READ_TOOL.name) {
+          return asCallToolResult(
+            await handleRead(args, ctx.commands, {
+              location: ctx.discovery.location,
+              config: ctx.config,
+            })
+          );
+        }
         if (name === LEVERAGE_GET_TOOL.name) {
           return asCallToolResult(
             await handleLeverageGet(args, ctx.commands, {
@@ -115,9 +166,7 @@ export function createMcpServer(ctx: ServerContext): Server {
         }
         const entry = toolByName.get(name);
         if (!entry) {
-          return asCallToolResult(
-            textResult(`Unknown tool "${name}".`, true)
-          );
+          return asCallToolResult(unknownToolResult(name, tools, ctx));
         }
         return asCallToolResult(
           await executeCommand(entry.command, args, {

@@ -15,6 +15,7 @@ import {
 import { formatRunResult } from '../output.js';
 import { serializeMutation } from '../mutex.js';
 import { commandsForProfile, isCommandAllowed, visibleCommands } from '../policy.js';
+import { closestNames } from '../suggest.js';
 import type { CliLocation, SchemaCommand, ToolResult } from '../types.js';
 import { textResult } from '../types.js';
 
@@ -114,6 +115,44 @@ export const RUN_TOOL: Tool = {
     readOnlyHint: false,
     destructiveHint: true,
     idempotentHint: false,
+  },
+};
+
+export const READ_TOOL: Tool = {
+  name: 'orderly_read',
+  title: 'Run a read-only Orderly CLI command',
+  description:
+    'Run an allowed read-only Orderly CLI command with structured arguments. Use this instead of orderly_run for reads when your client asks for confirmation on destructive tools. Mutating commands are rejected. Prefer a dedicated read tool when one exists; call orderly_commands first for exact argument names and enums.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      command: {
+        type: 'string',
+        description:
+          'Read-only CLI command name, e.g. "trades" or "funding-rates". Must appear in orderly_commands.',
+      },
+      args: {
+        type: 'object',
+        description:
+          'Structured arguments keyed by the names returned by orderly_commands. Put network here, or use the top-level network field.',
+        additionalProperties: true,
+      },
+      network: {
+        type: 'string',
+        enum: ['mainnet', 'testnet'],
+        description:
+          'Network override for this call. Takes precedence over args.network. Defaults to ORDERLY_MCP_NETWORK, then the CLI config.',
+      },
+    },
+    required: ['command'],
+    additionalProperties: false,
+  },
+  annotations: {
+    ...META_ANNOTATIONS,
+    title: 'Run a read-only Orderly CLI command',
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
   },
 };
 
@@ -365,47 +404,12 @@ export async function handleLeverageGet(
   return formatRunResult(result, deps.config);
 }
 
-function editDistance(left: string, right: string): number {
-  const rows = left.length + 1;
-  const cols = right.length + 1;
-  const matrix: number[] = Array.from({ length: rows * cols }, () => 0);
-  const at = (row: number, col: number): number => matrix[row * cols + col] ?? 0;
-  for (let row = 0; row < rows; row += 1) matrix[row * cols] = row;
-  for (let col = 0; col < cols; col += 1) matrix[col] = col;
-  for (let row = 1; row < rows; row += 1) {
-    for (let col = 1; col < cols; col += 1) {
-      const cost = left[row - 1] === right[col - 1] ? 0 : 1;
-      matrix[row * cols + col] = Math.min(
-        at(row - 1, col) + 1,
-        at(row, col - 1) + 1,
-        at(row - 1, col - 1) + cost
-      );
-    }
-  }
-  return at(rows - 1, cols - 1);
-}
-
 function suggestCommands(commands: SchemaCommand[], raw: string): string[] {
   const normalized = normalizeCommandName(raw);
-  const substring = commands
-    .filter(
-      (candidate) =>
-        candidate.path.includes(normalized) ||
-        normalized.includes(candidate.path)
-    )
-    .map((candidate) => candidate.path);
-  if (substring.length > 0) return substring.slice(0, 8);
-
-  const threshold = Math.max(2, Math.floor(normalized.length / 3));
-  return commands
-    .map((candidate) => ({
-      path: candidate.path,
-      distance: editDistance(normalized, normalizeCommandName(candidate.path)),
-    }))
-    .filter((candidate) => candidate.distance <= threshold)
-    .sort((left, right) => left.distance - right.distance)
-    .slice(0, 5)
-    .map((candidate) => candidate.path);
+  return closestNames(
+    normalized,
+    commands.map((candidate) => candidate.path)
+  );
 }
 
 export async function handleRun(
@@ -458,4 +462,27 @@ export async function handleRun(
     merged.network = input.network;
   }
   return executeCommand(command, merged, deps);
+}
+
+export async function handleRead(
+  input: Record<string, unknown>,
+  commands: SchemaCommand[],
+  deps: ToolDeps
+): Promise<ToolResult> {
+  const rawCommand = input.command;
+  if (typeof rawCommand !== 'string' || rawCommand.trim().length === 0) {
+    return textResult('Missing required argument "command".', true);
+  }
+  const command = findCommand(commands, rawCommand);
+  if (command?.mutates) {
+    return textResult(
+      `"${command.path}" mutates state and cannot run through orderly_read. Use orderly_run with dry_run=true first when supported.`,
+      true
+    );
+  }
+  const decision = command ? isCommandAllowed(command, deps.config) : null;
+  if (decision && !decision.allowed) {
+    return textResult(decision.reason ?? 'Command is not available.', true);
+  }
+  return handleRun(input, commands, deps);
 }

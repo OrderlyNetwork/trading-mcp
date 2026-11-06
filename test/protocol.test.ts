@@ -35,21 +35,73 @@ async function withClient<T>(
 }
 
 describe('MCP protocol', () => {
-  it('registers the 15-tool core surface', async () => {
+  it('registers the 16-tool core surface', async () => {
     await withClient({}, async (client) => {
       const { tools } = await client.listTools();
       const names = tools.map((tool) => tool.name);
-      expect(names).toHaveLength(15);
+      expect(names).toHaveLength(16);
       expect(names).toContain('order_place');
       expect(names).toContain('leverage_get');
       expect(names).toContain('leverage_set');
       expect(names).not.toContain('leverage');
       expect(names).toContain('orderly_commands');
       expect(names).toContain('orderly_run');
+      expect(names).toContain('orderly_read');
       expect(names).not.toContain('wallet_import');
       expect(names).not.toContain('auth_export_key');
       expect(names).not.toContain('withdraw');
       expect(names).not.toContain('order_edit');
+    });
+  });
+
+  it('runs read-only commands through orderly_read', async () => {
+    await withClient({}, async (client) => {
+      const { tools } = await client.listTools();
+      const readTool = tools.find((tool) => tool.name === 'orderly_read');
+      expect(readTool?.annotations?.readOnlyHint).toBe(true);
+
+      const result = await client.callTool({
+        name: 'orderly_read',
+        arguments: { command: 'auth-list' },
+      });
+      const payload = JSON.parse(textOf(result)) as { argv: string[] };
+      expect(payload.argv[0]).toBe('auth-list');
+    });
+  });
+
+  it('rejects mutations through orderly_read', async () => {
+    await withClient({}, async (client) => {
+      const result = await client.callTool({
+        name: 'orderly_read',
+        arguments: {
+          command: 'order-place',
+          args: { symbol: 'PERP_ETH_USDC', side: 'BUY', type: 'MARKET', quantity: 1 },
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('cannot run through orderly_read');
+    });
+  });
+
+  it('suggests the closest tool for a typo', async () => {
+    await withClient({}, async (client) => {
+      const result = await client.callTool({
+        name: 'order_plce',
+        arguments: {},
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('Did you mean: order_place');
+    });
+  });
+
+  it('explains when a tool exists but is not registered in the profile', async () => {
+    await withClient({}, async (client) => {
+      const result = await client.callTool({
+        name: 'order_edit',
+        arguments: { order_id: '1', price: 3500, dry_run: true },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('not registered in profile "core"');
     });
   });
 
@@ -288,6 +340,18 @@ describe('MCP protocol', () => {
       expect(names).toContain('leverage_get');
       expect(names).not.toContain('leverage_set');
       expect(names).not.toContain('order_place');
+
+      const unavailable = await client.callTool({
+        name: 'order_place',
+        arguments: {
+          symbol: 'PERP_ETH_USDC',
+          side: 'BUY',
+          type: 'MARKET',
+          quantity: 1,
+        },
+      });
+      expect(unavailable.isError).toBe(true);
+      expect(textOf(unavailable)).toContain('ORDERLY_MCP_READ_ONLY=1');
 
       const result = await client.callTool({
         name: 'orderly_run',
