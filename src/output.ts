@@ -2,10 +2,43 @@ import type { ServerConfig } from './config.js';
 import type { RunResult } from './cli/run.js';
 import { textResult, type ToolResult } from './types.js';
 
+/**
+ * Some business rules are reported by the CLI as usage errors. Recognize the
+ * important cases in the message so the caller gets an actionable hint even
+ * when the exit code is generic.
+ */
+function contentHint(detail: string): string | null {
+  const text = detail.toLowerCase();
+  if (text.includes('faucet limit')) {
+    return 'This account has reached its faucet limit. The testnet faucet is limited per account; use another funded account or wait for the limit to reset.';
+  }
+  if (text.includes('settle pnl') && text.includes('rate limit')) {
+    return 'Settle PnL is limited to once every 10 minutes. Wait before retrying.';
+  }
+  if (text.includes('below the round minimum')) {
+    return 'Increase shares (or improve the price) to meet the round minimum notional. For DOWN orders the minimum is checked against the UP-book price.';
+  }
+  if (text.includes('no open predict position')) {
+    return 'No open Predict position for this round. Read predict_rounds and positions_list({ product_type: "BINARY" }) to find it; positions below the $1 minimum can only settle at expiry.';
+  }
+  if (text.includes('exceed the position size')) {
+    return 'The requested shares exceed the open position. Read positions_list({ product_type: "BINARY" }) and retry with the current size.';
+  }
+  if (text.includes('rate limit')) {
+    return 'Rate limited. Wait before retrying; Settle PnL is limited to once every 10 minutes.';
+  }
+  if (text.includes('no open position')) {
+    return 'No open position for this symbol. Read positions_list before retrying.';
+  }
+  return null;
+}
+
 function hintForExit(code: number, detail: string): string {
   if (detail.toLowerCase().includes('multiple accounts found')) {
     return 'Multiple accounts found. Pass account=<id> or set ORDERLY_MCP_ACCOUNT. See orderly://accounts for the full list.';
   }
+  const content = contentHint(detail);
+  if (content) return content;
   const apiError = /^(API Error|Error:)/i.test(detail);
   switch (code) {
     case 2:

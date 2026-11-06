@@ -100,6 +100,65 @@ describe('formatRunResult', () => {
     expect(text(result)).not.toContain('Invalid arguments');
   });
 
+  it('explains faucet limits instead of calling them invalid arguments', () => {
+    const result = formatRunResult(
+      run({
+        exitCode: 2,
+        stderr: 'You have exceeded the account faucet limit',
+      }),
+      config
+    );
+    expect(text(result)).toContain('reached its faucet limit');
+    expect(text(result)).not.toContain('Invalid arguments');
+  });
+
+  it('explains the Settle PnL cooldown', () => {
+    const result = formatRunResult(
+      run({
+        exitCode: 2,
+        stderr:
+          'Settle PnL failed: You have exceeded your rate limit to Settle PnL (once every 10 min).',
+      }),
+      config
+    );
+    expect(text(result)).toContain('once every 10 minutes');
+    expect(text(result)).not.toContain('Invalid arguments');
+  });
+
+  it('explains the Predict minimum notional', () => {
+    const result = formatRunResult(
+      run({
+        exitCode: 2,
+        stderr:
+          'Order notional 0.5 is below the round minimum 1 (UP-book 0.5 x 1 shares).',
+      }),
+      config
+    );
+    expect(text(result)).toContain('Increase shares');
+    expect(text(result)).not.toContain('Invalid arguments');
+  });
+
+  it('explains missing and oversized Predict positions', () => {
+    const missing = formatRunResult(
+      run({
+        exitCode: 2,
+        stderr: 'No open Predict position for PERP_BTC5M_USDC.',
+      }),
+      config
+    );
+    expect(text(missing)).toContain('No open Predict position');
+
+    const oversized = formatRunResult(
+      run({
+        exitCode: 2,
+        stderr: 'Shares 5 exceed the position size 2.68.',
+      }),
+      config
+    );
+    expect(text(oversized)).toContain('requested shares exceed');
+    expect(text(oversized)).not.toContain('Invalid arguments');
+  });
+
   it('does not suggest doctor for business errors', () => {
     const result = formatRunResult(
       run({
