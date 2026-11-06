@@ -106,13 +106,39 @@ const POSITIVE_PARAMS: ReadonlySet<string> = new Set([
   'chain_id',
 ]);
 
-function numericError(param: string, value: unknown): string | null {
+interface ValidationContext {
+  cmdPath: string;
+  algoType?: string;
+}
+
+/**
+ * POSITIONAL_TP_SL is a positional take-profit/stop-loss: the CLI requires
+ * quantity to be exactly 0 because the position size is resolved at trigger
+ * time.
+ */
+function isZeroQuantityAlgo(ctx: ValidationContext): boolean {
+  return ctx.cmdPath === 'algo-order-place' && ctx.algoType === 'POSITIONAL_TP_SL';
+}
+
+function numericError(
+  param: string,
+  value: unknown,
+  ctx: ValidationContext
+): string | null {
   if (!POSITIVE_PARAMS.has(param)) return null;
   let number: number;
   if (typeof value === 'number') number = value;
   else if (typeof value === 'string' && value.trim() !== '') number = Number(value);
   else return null;
   if (!Number.isFinite(number)) return null;
+  if (param === 'quantity' && isZeroQuantityAlgo(ctx)) {
+    if (number !== 0) {
+      return `Argument "quantity" must be 0 for POSITIONAL_TP_SL orders (got ${JSON.stringify(
+        value
+      )}); the position size is resolved when the order triggers.`;
+    }
+    return null;
+  }
   if (number <= 0) {
     return `Argument "${param}" must be a positive number (got ${JSON.stringify(
       value
@@ -127,20 +153,20 @@ function numericError(param: string, value: unknown): string | null {
 function coerceScalar(
   value: unknown,
   binding: Binding,
-  cmdPath: string
+  ctx: ValidationContext
 ): string | { error: string } {
   const { arg } = binding;
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) {
       return { error: `Argument "${binding.param}" must be a finite number.` };
     }
-    const range = numericError(binding.param, value);
+    const range = numericError(binding.param, value, ctx);
     if (range) return { error: range };
     return String(value);
   }
   if (typeof value === 'string') {
     if (isEnumArg(arg)) {
-      const allowed = enumValuesFor(cmdPath, arg);
+      const allowed = enumValuesFor(ctx.cmdPath, arg);
       const allUppercase = allowed.every(
         (candidate) => candidate === candidate.toUpperCase()
       );
@@ -154,7 +180,7 @@ function coerceScalar(
       }
       return candidate;
     }
-    const range = numericError(binding.param, value);
+    const range = numericError(binding.param, value, ctx);
     if (range) return { error: range };
     return value;
   }
@@ -277,6 +303,12 @@ export function buildArgv(
   const flags: string[] = [`--network=${options.network}`];
   const positionals: string[] = [];
   const seen = new Set<string>();
+  const rawAlgoType = provided.get('algo_type') ?? provided.get('algoType');
+  const validationContext: ValidationContext = {
+    cmdPath: cmd.path,
+    algoType:
+      typeof rawAlgoType === 'string' ? rawAlgoType.toUpperCase() : undefined,
+  };
 
   const emitValue = (binding: Binding, value: unknown): string | null => {
     const { arg, param } = binding;
@@ -310,7 +342,7 @@ export function buildArgv(
         if (item === null || item === undefined) {
           return { error: `Argument "${param}" contains an empty value.` };
         }
-        return coerceScalar(item, binding, cmd.path);
+        return coerceScalar(item, binding, validationContext);
       });
       const failure = values.find(
         (item): item is { error: string } => typeof item === 'object' && 'error' in item
@@ -343,7 +375,7 @@ export function buildArgv(
       return `Argument "${param}" does not accept an object.`;
     }
 
-    const scalar = coerceScalar(value, binding, cmd.path);
+    const scalar = coerceScalar(value, binding, validationContext);
     if (typeof scalar === 'object') return scalar.error;
     if (arg.long !== null) flags.push(`--${arg.long}=${scalar}`);
     else positionals.push(scalar);
