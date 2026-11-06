@@ -8,7 +8,7 @@ import { runDoctor } from './doctor.js';
 import { createMcpServer } from './server.js';
 import type { ServerContext } from './context.js';
 import { buildTools } from './tools/generate.js';
-import { LEVERAGE_GET_TOOL } from './tools/manual.js';
+import { LEVERAGE_GET_TOOL, READ_TOOL } from './tools/manual.js';
 import { APP_VERSION } from './version.js';
 
 // Piping output (e.g. `doctor | head`) closes stdout early.
@@ -56,6 +56,7 @@ async function printTools(config: ServerConfig): Promise<number> {
       title: LEVERAGE_GET_TOOL.title,
     },
     { name: 'orderly_commands', mutates: false, title: 'Search the Orderly CLI commands' },
+    { name: READ_TOOL.name, mutates: false, title: READ_TOOL.title },
     { name: 'orderly_run', mutates: true, title: 'Run an Orderly CLI command' },
   ];
   const payload = {
