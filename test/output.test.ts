@@ -125,6 +125,18 @@ describe('formatRunResult', () => {
     expect(text(result)).not.toContain('Invalid arguments');
   });
 
+  it('explains when there is no PnL to settle', () => {
+    const result = formatRunResult(
+      run({
+        exitCode: 2,
+        stderr: 'Settle PnL failed: PNL settlement failed - no PNL to settle',
+      }),
+      config
+    );
+    expect(text(result)).toContain('no PnL to settle');
+    expect(text(result)).not.toContain('Invalid arguments');
+  });
+
   it('explains the Predict minimum notional', () => {
     const result = formatRunResult(
       run({

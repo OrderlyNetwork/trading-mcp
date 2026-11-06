@@ -15,6 +15,9 @@ function contentHint(detail: string): string | null {
   if (text.includes('settle pnl') && text.includes('rate limit')) {
     return 'Settle PnL is limited to once every 10 minutes. Wait before retrying.';
   }
+  if (text.includes('no pnl to settle')) {
+    return 'There is no PnL to settle for this account. This is an account state, not a malformed request.';
+  }
   if (text.includes('below the round minimum')) {
     const minimum = text.match(/round minimum ([\d.]+)/);
     const book = text.match(/up-book ([\d.]+)/);
