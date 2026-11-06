@@ -17,8 +17,8 @@ node dist/index.js schema
 
 `ORDERLY_BIN=/path/to/orderly` overrides CLI discovery. The legacy Node CLI
 (v1.0.0) and v2.0.0 do not have `orderly schema`; the minimum is v2.0.1, and
-v2.1.1 is recommended (Predict, `faucet-account`, `longAbout`/`numArgs`, the
-market short-form fix and DEX auth).
+v2.1.2 is recommended (Predict, `faucet-account`, `longAbout`/`numArgs`, the
+market short-form fix, DEX auth and business-error classification).
 
 ## Architecture
 
@@ -122,14 +122,13 @@ are present, and bump `MIN_CLI_VERSION` in `cli/locate.ts` only if required.
 
 ## CLI dependency
 
-CLI **v2.1.1** is released (80 commands: Predict, `faucet-account`, the
+CLI **v2.1.2** is released (80 commands: Predict, `faucet-account`, the
 `longAbout`/`numArgs` schema fields, the market short-form fix, trading-error
 classification and DEX auth). The MCP requires v2.0.1 minimum and falls back
 cleanly on it: no Predict tools, no `faucet-account`, shorter descriptions, and
 the hardcoded variadic fallback. `MIN_CLI_VERSION` is in `cli/locate.ts`.
 
-The local CLI HEAD is the tagged v2.1.1 release plus the business-error and
-Predict dust-close fixes; bump it to 2.1.2 when releasing that work.
+The local CLI HEAD is the tagged v2.1.2 release commit.
 
 ## Tests
 

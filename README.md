@@ -15,7 +15,10 @@ MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ orderly CLI ⇄ Or
 ## Requirements
 
 - Node.js >= 20
-- `orderly` CLI **v2.1.1+** recommended (v2.0.1 still works)
+- `orderly` CLI **v2.1.2+** recommended (v2.0.1 still works)
+  - v2.1.2 classifies faucet, Settle PnL and Predict business errors correctly,
+    allows full Predict dust closes below the minimum notional, and lets
+    Predict `dry_run` preview orders that are below the live minimum.
   - v2.1.1 fixes the BID/ASK market short form, classifies price-scope and
     max-quantity rejections as trading errors, and fixes `broker-status` DEX
     authentication.
@@ -272,7 +275,7 @@ upgrading the CLI or changing `ORDERLY_MCP_PROFILE` / `ORDERLY_BIN`.
    the npm version to appear, then publishes it to the MCP registry with GitHub
    OIDC.
 
-The MCP release is independent of CLI releases. CLI **v2.1.1** is released and
+The MCP release is independent of CLI releases. CLI **v2.1.2** is released and
 recommended; v2.0.1 still works with fallbacks.
 
 There is no Docker image: this server is stdio-only, unlike the read-only MCP.

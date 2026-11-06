@@ -49,7 +49,7 @@ OS keychain; the MCP process never sees them and never signs anything itself.
 
 ## Setup (outside the MCP)
 
-1. Install the CLI (v2.1.1 recommended; v2.0.1 works with fallbacks):
+1. Install the CLI (v2.1.2 recommended; v2.0.1 works with fallbacks):
 
    \`\`\`sh
    curl -fsSL https://orderly.network/cli.sh | sh
