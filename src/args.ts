@@ -154,6 +154,11 @@ const ENUM_OVERRIDES: Record<string, Record<string, readonly string[]>> = {
     side: ['BUY', 'SELL', 'BID', 'ASK'],
     type: ['LIMIT', 'MARKET', 'IOC', 'FOK', 'POST_ONLY'],
   },
+  // The CLI manifest reuses the BID/ASK side short forms here, but they are
+  // not order types. Only expose values the filter actually accepts.
+  'order-list': {
+    order_type: ['LIMIT', 'MARKET', 'IOC', 'FOK', 'POST_ONLY'],
+  },
 };
 
 export function enumValuesFor(

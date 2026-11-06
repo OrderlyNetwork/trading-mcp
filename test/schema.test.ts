@@ -97,6 +97,25 @@ describe('generated input schemas', () => {
     const schema = schemaFor([algo], 'algo_order_place');
     expect(Array.isArray(schema.allOf)).toBe(true);
     expect((schema.allOf as unknown[]).length).toBe(5);
+    const properties = schema.properties as Record<string, unknown>;
+    expect(properties.algo_type).toBeDefined();
+    expect(properties.algoType).toBeUndefined();
+  });
+
+  it('drops BID/ASK from the order-list order type filter', () => {
+    const orderList = command(
+      'order-list',
+      [
+        arg('order_type', {
+          possibleValues: ['LIMIT', 'MARKET', 'IOC', 'FOK', 'POST_ONLY', 'ASK', 'BID'],
+        }),
+      ],
+      false
+    );
+    const schema = schemaFor([orderList], 'order_list');
+    const orderType = (schema.properties as Record<string, { enum?: string[] }>)
+      .order_type;
+    expect(orderType?.enum).toEqual(['LIMIT', 'MARKET', 'IOC', 'FOK', 'POST_ONLY']);
   });
 
   it('requires an address for broker-status', () => {

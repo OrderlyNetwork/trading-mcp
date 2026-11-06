@@ -121,7 +121,18 @@ export function findCommand(
 }
 
 export function argParamName(arg: SchemaArg): string {
-  const base = arg.long ?? arg.valueName ?? arg.name;
+  let base = arg.long ?? arg.valueName ?? arg.name;
+  // valueName is normally the display form (for example "type"), but a few CLI
+  // commands use a camelCase valueName such as "algoType". Prefer the snake_case
+  // schema name there so the MCP keeps one naming convention. The old form stays
+  // available as an alias in bindingsFor.
+  if (
+    !arg.long &&
+    /[A-Z]/.test(base) &&
+    /^[a-z][a-z0-9_]*$/.test(arg.name)
+  ) {
+    base = arg.name;
+  }
   return base.replace(/-/g, '_');
 }
 
