@@ -252,27 +252,20 @@ export function handleCommands(
   }
   available.sort((left, right) => left.path.localeCompare(right.path));
 
+  let exactMatch = false;
   if (query.length > 0) {
     const normalized = normalizeCommandName(query);
     const exact = findCommand(available, normalized);
     if (exact) {
-      return textResult(
-        JSON.stringify(
-          {
-            command: commandSummary(exact, true),
-            hint: 'Execute with orderly_run({ command, args }).',
-          },
-          null,
-          2
-        )
-      );
+      available = [exact];
+      exactMatch = true;
+    } else {
+      const terms = normalized.split(/[\s-]+/).filter(Boolean);
+      available = available.filter((cmd) => {
+        const haystack = `${cmd.path} ${cmd.about ?? ''} ${cmd.longAbout ?? ''}`.toLowerCase();
+        return terms.every((term) => haystack.includes(term));
+      });
     }
-
-    const terms = normalized.split(/[\s-]+/).filter(Boolean);
-    available = available.filter((cmd) => {
-      const haystack = `${cmd.path} ${cmd.about ?? ''} ${cmd.longAbout ?? ''}`.toLowerCase();
-      return terms.every((term) => haystack.includes(term));
-    });
   }
 
   const offset =
@@ -288,6 +281,7 @@ export function handleCommands(
     offset + limited.length < available.length
       ? offset + limited.length
       : undefined;
+  const effectiveDetail = exactMatch ? 'full' : detail;
   const payload = {
     count: available.length,
     offset,
@@ -295,7 +289,7 @@ export function handleCommands(
     ...(nextOffset !== undefined
       ? { truncated: true, next_offset: nextOffset }
       : {}),
-    commands: limited.map((cmd) => commandSummary(cmd, detail === 'full')),
+    commands: limited.map((cmd) => commandSummary(cmd, effectiveDetail === 'full')),
     hint:
       available.length === 0
         ? 'No matching command. Omit query to list every command available through the MCP.'

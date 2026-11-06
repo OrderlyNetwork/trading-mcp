@@ -283,17 +283,19 @@ describe('MCP protocol', () => {
         arguments: { query: 'order-place' },
       });
       const payload = JSON.parse(textOf(result)) as {
-        command: {
+        count: number;
+        commands: Array<{
           command: string;
           args: Array<{ name: string; possibleValues?: string[] }>;
-        };
+        }>;
       };
-      expect(payload.command.command).toBe('order-place');
-      expect(payload.command.args.map((arg) => arg.name)).toContain('symbol');
-      expect(payload.command.args.map((arg) => arg.name)).toContain('dry_run');
-      const side = payload.command.args.find((arg) => arg.name === 'side');
+      expect(payload.count).toBe(1);
+      expect(payload.commands[0]?.command).toBe('order-place');
+      expect(payload.commands[0]?.args.map((arg) => arg.name)).toContain('symbol');
+      expect(payload.commands[0]?.args.map((arg) => arg.name)).toContain('dry_run');
+      const side = payload.commands[0]?.args.find((arg) => arg.name === 'side');
       expect(side?.possibleValues).toContain('BID');
-      const type = payload.command.args.find((arg) => arg.name === 'type');
+      const type = payload.commands[0]?.args.find((arg) => arg.name === 'type');
       expect(type?.possibleValues).not.toContain('BID');
     });
   });
