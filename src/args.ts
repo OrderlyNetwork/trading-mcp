@@ -23,6 +23,8 @@ export type BuildArgvResult =
 const REQUIRED_OVERRIDES: Record<string, readonly string[]> = {
   'order-place': ['symbol', 'side', 'quantity'],
   leverage: ['symbol', 'value'],
+  'broker-status': ['address'],
+  'wallet-show': ['address'],
 };
 
 /** Required argument parameter names, including CLI quirks the manifest misses. */
@@ -32,6 +34,79 @@ export function requiredParams(cmd: SchemaCommand): string[] {
   );
   for (const extra of REQUIRED_OVERRIDES[cmd.path] ?? []) required.add(extra);
   return [...required];
+}
+
+function hasValue(
+  provided: Map<string, unknown>,
+  ...names: string[]
+): boolean {
+  return names.some((name) => {
+    const value = provided.get(name);
+    return value !== undefined && value !== null && value !== '';
+  });
+}
+
+/**
+ * Conditional requirements the CLI enforces but the manifest cannot express.
+ * Validating here keeps malformed calls from spawning a process and gives the
+ * caller a precise message instead of the CLI's generic usage error.
+ */
+function conditionalError(
+  cmd: SchemaCommand,
+  provided: Map<string, unknown>
+): string | null {
+  switch (cmd.path) {
+    case 'order-edit':
+      return hasValue(provided, 'price', 'quantity')
+        ? null
+        : 'Argument "order-edit" requires price and/or quantity.';
+    case 'algo-order-edit':
+      return hasValue(
+        provided,
+        'price',
+        'quantity',
+        'trigger_price',
+        'callback_rate'
+      )
+        ? null
+        : 'Argument "algo-order-edit" requires at least one of price, quantity, trigger_price or callback_rate.';
+    case 'order-get':
+      return hasValue(provided, 'order_id', 'client_order_id')
+        ? null
+        : 'Argument "order-get" requires order_id or client_order_id.';
+    case 'algo-order-place': {
+      const raw = provided.get('algo_type') ?? provided.get('algoType');
+      const algoType =
+        typeof raw === 'string' ? raw.toUpperCase() : '';
+      if (algoType === 'STOP' || algoType === 'BRACKET') {
+        if (!hasValue(provided, 'trigger_price')) {
+          return `Argument "trigger_price" is required for ${algoType} algo orders.`;
+        }
+      }
+      if (algoType === 'TP_SL' || algoType === 'POSITIONAL_TP_SL' || algoType === 'BRACKET') {
+        if (!hasValue(provided, 'tp_trigger_price', 'sl_trigger_price')) {
+          return `Argument "${algoType}" requires tp_trigger_price and/or sl_trigger_price.`;
+        }
+      }
+      if (algoType === 'TRAILING_STOP') {
+        if (!hasValue(provided, 'callback_rate')) {
+          return 'Argument "callback_rate" is required for TRAILING_STOP algo orders.';
+        }
+        const rawRate = provided.get('callback_rate');
+        const rate = Number(rawRate);
+        if (!Number.isFinite(rate) || rate <= 0) {
+          return 'Argument "callback_rate" must be a number for TRAILING_STOP.';
+        }
+        const valid = (rate >= 1 && rate <= 15) || (rate >= 0.01 && rate <= 0.15);
+        if (!valid) {
+          return 'Argument "callback_rate" must be 1-15 (percent) or 0.01-0.15 (decimal) for TRAILING_STOP.';
+        }
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
 }
 
 interface Binding {
@@ -298,7 +373,25 @@ export function buildArgv(
           'Argument "type" must be LIMIT, MARKET, IOC, FOK or POST_ONLY. Use side=BID/ASK for the market short form.',
       };
     }
+    if (typeof type === 'string') {
+      const orderType = type.toUpperCase();
+      if (orderType === 'MARKET') {
+        if (provided.has('price')) {
+          return {
+            error:
+              'Argument "price" must be omitted for MARKET orders; the exchange fills at the best available price.',
+          };
+        }
+      } else if (!hasValue(provided, 'price')) {
+        return {
+          error: `Argument "price" is required for ${orderType} orders.`,
+        };
+      }
+    }
   }
+
+  const conditional = conditionalError(cmd, provided);
+  if (conditional) return { error: conditional };
 
   const flags: string[] = [`--network=${options.network}`];
   const positionals: string[] = [];

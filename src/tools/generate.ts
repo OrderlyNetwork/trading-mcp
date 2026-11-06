@@ -77,6 +77,102 @@ function propertyFor(
   };
 }
 
+function paramKey(cmd: SchemaCommand, name: string): string {
+  const arg = cmd.args.find((candidate) => candidate.name === name);
+  return arg ? argParamName(arg) : name;
+}
+
+/**
+ * JSON Schema constraints for requirements the CLI manifest cannot express.
+ * They mirror the preflight checks in buildArgv so clients see the same rules.
+ */
+function schemaConstraintsFor(cmd: SchemaCommand): Record<string, unknown> {
+  switch (cmd.path) {
+    case 'order-place':
+      return {
+        oneOf: [
+          {
+            required: ['side'],
+            properties: { side: { enum: ['BID', 'ASK'] } },
+            not: {
+              anyOf: [{ required: ['type'] }, { required: ['price'] }],
+            },
+          },
+          {
+            required: ['side', 'type', 'price'],
+            properties: {
+              side: { enum: ['BUY', 'SELL'] },
+              type: { enum: ['LIMIT', 'IOC', 'FOK', 'POST_ONLY'] },
+            },
+          },
+          {
+            required: ['side', 'type'],
+            properties: {
+              side: { enum: ['BUY', 'SELL'] },
+              type: { const: 'MARKET' },
+            },
+            not: { required: ['price'] },
+          },
+        ],
+      };
+    case 'order-get':
+      return {
+        anyOf: [
+          { required: [paramKey(cmd, 'order_id')] },
+          { required: [paramKey(cmd, 'client_order_id')] },
+        ],
+      };
+    case 'order-edit':
+      return {
+        anyOf: [
+          { required: [paramKey(cmd, 'price')] },
+          { required: [paramKey(cmd, 'quantity')] },
+        ],
+      };
+    case 'algo-order-edit':
+      return {
+        anyOf: [
+          { required: [paramKey(cmd, 'price')] },
+          { required: [paramKey(cmd, 'quantity')] },
+          { required: [paramKey(cmd, 'trigger_price')] },
+          { required: [paramKey(cmd, 'callback_rate')] },
+        ],
+      };
+    case 'algo-order-place': {
+      const algo = paramKey(cmd, 'algo_type');
+      const trigger = paramKey(cmd, 'trigger_price');
+      const callback = paramKey(cmd, 'callback_rate');
+      const tp = paramKey(cmd, 'tp_trigger_price');
+      const sl = paramKey(cmd, 'sl_trigger_price');
+      const quantity = paramKey(cmd, 'quantity');
+      const condition = (value: string, then: object) => ({
+        if: {
+          properties: { [algo]: { const: value } },
+          required: [algo],
+        },
+        then,
+      });
+      return {
+        allOf: [
+          condition('STOP', { required: [trigger] }),
+          condition('TP_SL', { anyOf: [{ required: [tp] }, { required: [sl] }] }),
+          condition('POSITIONAL_TP_SL', {
+            anyOf: [{ required: [tp] }, { required: [sl] }],
+            properties: { [quantity]: { const: 0 } },
+          }),
+          condition('TRAILING_STOP', { required: [callback] }),
+          condition('BRACKET', {
+            required: [trigger],
+            anyOf: [{ required: [tp] }, { required: [sl] }],
+          }),
+        ],
+      };
+    }
+    default:
+      return {};
+  }
+}
+
 function inputSchemaFor(cmd: SchemaCommand): Tool['inputSchema'] {
   const properties: Record<string, object> = {};
   for (const arg of cmd.args) {
@@ -94,6 +190,7 @@ function inputSchemaFor(cmd: SchemaCommand): Tool['inputSchema'] {
     type: 'object',
     properties,
     ...(required.length > 0 ? { required } : {}),
+    ...schemaConstraintsFor(cmd),
     additionalProperties: false,
   };
 }

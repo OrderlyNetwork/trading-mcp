@@ -321,6 +321,7 @@ describe('buildArgv', () => {
         side: 'BUY',
         type: 'LIMIT',
         quantity: '1',
+        price: 3500,
         clientOrderId: 'abc',
         reduceOnly: true,
       },
@@ -330,6 +331,7 @@ describe('buildArgv', () => {
       argv: [
         'order-place',
         '--network=testnet',
+        '--price=3500',
         '--client-order-id=abc',
         '--reduce-only',
         '--',
