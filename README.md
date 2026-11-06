@@ -241,7 +241,7 @@ Resources: `orderly://schema`, `orderly://accounts`, `orderly://config`,
 ```sh
 npm install
 npm run typecheck     # tsc --noEmit
-npm test              # builds dist/ + 59 unit/protocol tests
+npm test              # builds dist/ + 87 unit/protocol tests
 npm run build
 npm run doctor
 node dist/index.js tools   # print the registered tool list

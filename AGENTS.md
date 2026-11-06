@@ -8,7 +8,7 @@ schema-driven adapter: discover commands, validate arguments, spawn the CLI.
 
 ```sh
 npm run typecheck     # tsc --noEmit (src + tests)
-npm test              # builds dist/ then runs vitest (86 tests)
+npm test              # builds dist/ then runs vitest (87 tests)
 npm run build
 node dist/index.js doctor
 node dist/index.js tools
@@ -128,7 +128,8 @@ classification and DEX auth). The MCP requires v2.0.1 minimum and falls back
 cleanly on it: no Predict tools, no `faucet-account`, shorter descriptions, and
 the hardcoded variadic fallback. `MIN_CLI_VERSION` is in `cli/locate.ts`.
 
-The local CLI HEAD is the tagged v2.1.1 release commit.
+The local CLI HEAD is the tagged v2.1.1 release plus the business-error and
+Predict dust-close fixes; bump it to 2.1.2 when releasing that work.
 
 ## Tests
 
