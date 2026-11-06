@@ -16,6 +16,16 @@ function contentHint(detail: string): string | null {
     return 'Settle PnL is limited to once every 10 minutes. Wait before retrying.';
   }
   if (text.includes('below the round minimum')) {
+    const minimum = text.match(/round minimum ([\d.]+)/);
+    const book = text.match(/up-book ([\d.]+)/);
+    if (minimum && book) {
+      const minNotional = Number(minimum[1]);
+      const bookPrice = Number(book[1]);
+      if (bookPrice > 0) {
+        const shares = Math.ceil(minNotional / bookPrice);
+        return `Increase shares to at least ${shares} at the current UP-book price to meet the round minimum notional. For DOWN orders the minimum is checked against the UP-book price.`;
+      }
+    }
     return 'Increase shares (or improve the price) to meet the round minimum notional. For DOWN orders the minimum is checked against the UP-book price.';
   }
   if (text.includes('no open predict position')) {

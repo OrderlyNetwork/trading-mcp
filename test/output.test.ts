@@ -134,7 +134,7 @@ describe('formatRunResult', () => {
       }),
       config
     );
-    expect(text(result)).toContain('Increase shares');
+    expect(text(result)).toContain('at least 2');
     expect(text(result)).not.toContain('Invalid arguments');
   });
 
