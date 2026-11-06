@@ -1,6 +1,7 @@
 import type { ServerContext } from './context.js';
 import { runOrderly } from './cli/run.js';
 import { readCliDefaultNetwork, resolveNetwork } from './network.js';
+import { buildTools } from './tools/generate.js';
 import { APP_VERSION } from './version.js';
 
 export interface ResourceDefinition {
@@ -233,7 +234,11 @@ export async function readResource(
                 },
                 timeoutMs: ctx.config.timeoutMs,
                 maxOutputChars: ctx.config.maxOutputChars,
-                tools: ctx.commands.length,
+                cliCommands: ctx.discovery.location?.schema.commands.length ?? 0,
+                reviewedCommands: ctx.commands.length,
+                mcpTools: ctx.discovery.location
+                  ? buildTools(ctx.commands, ctx.config).length + 4
+                  : 1,
                 error: ctx.discovery.error,
               },
               null,

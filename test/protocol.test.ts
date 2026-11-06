@@ -328,9 +328,13 @@ describe('MCP protocol', () => {
       const payload = JSON.parse(first.text ?? '{}') as {
         profile: string;
         cli: { bin: string };
+        cliCommands: number;
+        mcpTools: number;
       };
       expect(payload.profile).toBe('core');
       expect(payload.cli.bin).toBe(FAKE_BIN);
+      expect(payload.cliCommands).toBe(20);
+      expect(payload.mcpTools).toBe(16);
     });
   });
 
