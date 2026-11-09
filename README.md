@@ -242,11 +242,11 @@ Resources: `orderly://schema`, `orderly://accounts`, `orderly://config`,
 ## Development
 
 ```sh
-npm install
-npm run typecheck     # tsc --noEmit
-npm test              # builds dist/ + 87 unit/protocol tests
-npm run build
-npm run doctor
+pnpm install
+pnpm typecheck     # tsc --noEmit
+pnpm test          # builds dist/ + 87 unit/protocol tests
+pnpm build
+pnpm doctor
 node dist/index.js tools   # print the registered tool list
 ```
 
@@ -258,22 +258,31 @@ upgrading the CLI or changing `ORDERLY_MCP_PROFILE` / `ORDERLY_BIN`.
 
 ## Releasing
 
-1. Bump `version` in `package.json`, `package-lock.json`, and every version in
-   `server.json`, then commit. The release workflow verifies the tag matches
-   `package.json`; the registry workflow verifies every manifest version matches.
-2. Tag and push:
+Releases are published from GitLab CI. `.gitlab-ci.yml` includes the shared
+`orderly-fe/common-ci` npm release template and gates the manual release jobs
+on a `verify` job (typecheck, tests, build, pack).
 
-   ```sh
-   git tag v0.1.1
-   git push origin master
-   git push origin v0.1.1
-   ```
+1. Merge to `main` in GitLab.
+2. In the pipeline, run `npm_patch_stable` (or `npm_patch_alpha` /
+   `npm_minor_stable`). The job bumps `package.json` and `server.json`,
+   commits `Release X.Y.Z`, tags `vX.Y.Z`, pushes to GitLab, and publishes to
+   npm.
+3. `mirror_github_tag` pushes the release tag to GitHub.
+   `.github/workflows/publish-registry.yaml` validates `server.json`, waits for
+   the npm version, then publishes the MCP registry with GitHub OIDC.
 
-3. `.github/workflows/release.yaml` runs typecheck, tests, build and pack, then
-   publishes to npm with provenance (`NPM_TOKEN` secret required).
-4. `.github/workflows/publish-registry.yaml` validates `server.json`, waits for
-   the npm version to appear, then publishes it to the MCP registry with GitHub
-   OIDC.
+Do not bump versions or create tags manually. The `version` lifecycle script
+(`scripts/sync-server-version.mjs`) keeps `server.json` in sync during the
+release bump. The old `.github/workflows/release.yaml` was removed so npm is
+not published twice.
+
+Required GitLab CI/CD variables: `PUBLIC_NPM_REGISTRY`, `PUBLIC_NPM_TOKEN`,
+`GIT_USERNAME`, `GIT_TOKEN`, `GITHUB_MIRROR_TOKEN`. Optional:
+`INTERNAL_NPM_REGISTRY`, `INTERNAL_NPM_TOKEN`, `SLACK_WEBHOOK_URL`.
+
+GitLab is the canonical repository; GitHub receives release tags only. The
+shared pipeline runs plain `npm publish`, so releases no longer carry npm
+provenance attestations.
 
 The MCP release is independent of CLI releases. CLI **v2.1.2** is released and
 recommended; v2.0.1 still works with fallbacks.

@@ -16,12 +16,17 @@
     "dist",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=20"
   },
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
+    "version": "node scripts/sync-server-version.mjs",
     "pretest": "npm run build",
     "test": "vitest run",
     "start": "node dist/index.js",

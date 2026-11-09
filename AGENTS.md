@@ -7,9 +7,10 @@ schema-driven adapter: discover commands, validate arguments, spawn the CLI.
 ## Commands
 
 ```sh
-npm run typecheck     # tsc --noEmit (src + tests)
-npm test              # builds dist/ then runs vitest (87 tests)
-npm run build
+pnpm install
+pnpm typecheck     # tsc --noEmit (src + tests)
+pnpm test          # builds dist/ then runs vitest (87 tests)
+pnpm build
 node dist/index.js doctor
 node dist/index.js tools
 node dist/index.js schema
@@ -111,14 +112,22 @@ are present, and bump `MIN_CLI_VERSION` in `cli/locate.ts` only if required.
 
 ## Releasing
 
-- Bump `package.json`, `package-lock.json` and all versions in `server.json`
-  together; the release workflow checks the tag against `package.json` and the
-  registry workflow rejects manifest mismatches.
-- Tag `vX.Y.Z` and push. `ci.yaml` runs on pushes/PRs, `release.yaml` verifies
-  (typecheck/test/build/pack) and publishes npm with provenance, and
-  `publish-registry.yaml` validates `server.json`, waits for npm, then runs
-  `mcp-publisher publish` with GitHub OIDC.
-- Requires the `NPM_TOKEN` repository secret. No Docker image: stdio only.
+- GitLab is canonical. `.gitlab-ci.yml` includes the shared
+  `orderly-fe/common-ci` npm release template; merge to `main` and run the
+  manual `npm_patch_stable` (or `npm_minor_stable`) job. A `verify` job runs
+  typecheck, tests, build and pack first.
+- The release job bumps `package.json` and, through the `version` lifecycle
+  script, every version in `server.json`; commits `Release X.Y.Z`; tags
+  `vX.Y.Z`; pushes to GitLab; and publishes to npm. Do not bump or tag
+  manually.
+- `mirror_github_tag` pushes release tags to GitHub. `publish-registry.yaml`
+  validates `server.json`, waits for npm, then runs `mcp-publisher publish`
+  with GitHub OIDC. `.github/workflows/release.yaml` was removed so npm is not
+  published twice.
+- Required GitLab CI/CD variables: `PUBLIC_NPM_REGISTRY`, `PUBLIC_NPM_TOKEN`,
+  `GIT_USERNAME`, `GIT_TOKEN`, `GITHUB_MIRROR_TOKEN`. Optional:
+  `INTERNAL_NPM_REGISTRY`, `INTERNAL_NPM_TOKEN`, `SLACK_WEBHOOK_URL`.
+  No Docker image: stdio only.
 
 ## CLI dependency
 
