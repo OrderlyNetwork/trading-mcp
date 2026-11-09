@@ -246,7 +246,7 @@ pnpm install
 pnpm typecheck     # tsc --noEmit
 pnpm test          # builds dist/ + 87 unit/protocol tests
 pnpm build
-pnpm doctor
+pnpm run doctor
 node dist/index.js tools   # print the registered tool list
 ```
 
