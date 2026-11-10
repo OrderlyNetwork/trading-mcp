@@ -31,6 +31,11 @@ export function buildDiscoveryReport(
     lines.push(`CLI commands:   ${discovery.location.schema.commands.length}`);
   } else {
     lines.push('Selected CLI:   none');
+    if (discovery.bundledSchema) {
+      lines.push(
+        `Bundled schema: v${discovery.bundledSchema.version} (${discovery.bundledSchema.commands.length} commands, discovery only)`
+      );
+    }
     if (discovery.error) {
       lines.push('');
       lines.push(discovery.error);

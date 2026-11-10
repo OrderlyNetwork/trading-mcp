@@ -11,7 +11,7 @@ export function statusTool(): Tool {
     name: STATUS_TOOL_NAME,
     title: 'Orderly CLI status',
     description:
-      'Report why the Orderly CLI is unavailable and how to fix it. The trading tools are disabled until a compatible orderly CLI (v2.0.1+) is found.',
+      'Report CLI discovery, the selected binary and version, the schema source, profile, network and account configuration. Call this when a trading tool reports that the orderly CLI is missing, too old, or misconfigured. When no CLI is installed, the other tools are listed from the bundled schema but cannot execute.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: {
       title: 'Orderly CLI status',
@@ -27,5 +27,5 @@ export function handleStatus(
   discovery: DiscoveryResult,
   config: ServerConfig
 ): ToolResult {
-  return textResult(buildDiscoveryReport(discovery, config), true);
+  return textResult(buildDiscoveryReport(discovery, config));
 }

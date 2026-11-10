@@ -39,7 +39,7 @@ export const COMMANDS_TOOL: Tool = {
   name: 'orderly_commands',
   title: 'Search the Orderly CLI commands',
   description:
-    "Search the installed orderly CLI command surface. Use this before orderly_run whenever a dedicated tool does not cover the task. Returns command names, whether they mutate, usage, argument names/types/enums and help. Pass an exact command name (kebab-case or snake_case) for full detail, or a keyword to search. detail='full' includes long_about and complete argument help.",
+    "Search the orderly CLI command surface available to this server. Use this before orderly_run whenever a dedicated tool does not cover the task. Returns command names, whether they mutate, usage, argument names/types/enums and help. Pass an exact command name (kebab-case or snake_case) for full detail, or a keyword to search. detail='full' includes long_about and complete argument help.",
   inputSchema: {
     type: 'object',
     properties: {

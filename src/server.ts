@@ -7,7 +7,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { ServerContext } from './context.js';
-import { buildTools } from './tools/generate.js';
+import { buildToolRegistry } from './tools/registry.js';
 import {
   COMMANDS_TOOL,
   LEVERAGE_GET_TOOL,
@@ -19,7 +19,7 @@ import {
   handleRead,
   handleRun,
 } from './tools/manual.js';
-import { STATUS_TOOL_NAME, handleStatus, statusTool } from './tools/status.js';
+import { STATUS_TOOL_NAME, handleStatus } from './tools/status.js';
 import { RESOURCE_DEFINITIONS, readResource } from './resources.js';
 import { resolveNetwork } from './network.js';
 import { findCommand } from './cli/schema.js';
@@ -70,6 +70,25 @@ function unknownToolResult(
   );
 }
 
+function cliUnavailableResult(name: string, ctx: ServerContext): ToolResult {
+  const bundled = ctx.discovery.bundledSchema;
+  return textResult(
+    [
+      `Tool "${name}" was not executed: no compatible "orderly" CLI was found.`,
+      bundled
+        ? `Its definition comes from the bundled orderly v${bundled.version} schema, which is used for discovery only.`
+        : null,
+      '',
+      ctx.discovery.error ?? 'No compatible "orderly" CLI found.',
+      '',
+      'Call orderly_status for full diagnostics.',
+    ]
+      .filter((line): line is string => line !== null)
+      .join('\n'),
+    true
+  );
+}
+
 function buildInstructions(ctx: ServerContext): string {
   const lines = [
     'Orderly Network trading via the locally installed `orderly` CLI. Private keys live in the OS keychain; this server never sees them and never signs.',
@@ -85,27 +104,22 @@ function buildInstructions(ctx: ServerContext): string {
     }. Network default: ${resolveNetwork(ctx.config, undefined)}.`,
   ];
   if (!ctx.discovery.location) {
+    const bundled = ctx.discovery.bundledSchema;
+    lines.push(
+      '',
+      bundled
+        ? `No compatible orderly CLI was found. Tool definitions come from the bundled v${bundled.version} schema; nothing can execute until the CLI is installed.`
+        : 'The orderly CLI is unavailable.'
+    );
     lines.push('', ctx.discovery.error ?? 'The orderly CLI is unavailable.');
   }
   return lines.join('\n');
 }
 
 export function createMcpServer(ctx: ServerContext): Server {
-  const generated = ctx.discovery.location
-    ? buildTools(ctx.commands, ctx.config)
-    : [];
-  const toolByName = new Map(
-    generated.map((entry) => [entry.tool.name, entry] as const)
-  );
-  const tools: Tool[] = ctx.discovery.location
-    ? [
-        ...generated.map((entry) => entry.tool),
-        LEVERAGE_GET_TOOL,
-        COMMANDS_TOOL,
-        READ_TOOL,
-        RUN_TOOL,
-      ]
-    : [statusTool()];
+  const registry = buildToolRegistry(ctx.commands, ctx.config);
+  const toolByName = registry.byName;
+  const tools: Tool[] = registry.tools;
 
   const server = new Server(
     { name: 'orderly-trading-mcp', version: APP_VERSION },
@@ -127,17 +141,21 @@ export function createMcpServer(ctx: ServerContext): Server {
         if (name === STATUS_TOOL_NAME) {
           return asCallToolResult(handleStatus(ctx.discovery, ctx.config));
         }
-        if (!ctx.discovery.location) {
-          return asCallToolResult(
-            textResult(
-              ctx.discovery.error ?? 'No compatible orderly CLI found.',
-              true
-            )
-          );
-        }
         if (name === COMMANDS_TOOL.name) {
           return asCallToolResult(
             handleCommands(args, ctx.commands, ctx.config)
+          );
+        }
+        if (!ctx.discovery.location) {
+          const known =
+            toolByName.has(name) ||
+            name === RUN_TOOL.name ||
+            name === READ_TOOL.name ||
+            name === LEVERAGE_GET_TOOL.name;
+          return asCallToolResult(
+            known
+              ? cliUnavailableResult(name, ctx)
+              : unknownToolResult(name, tools, ctx)
           );
         }
         if (name === RUN_TOOL.name) {

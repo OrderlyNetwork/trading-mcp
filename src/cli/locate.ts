@@ -9,12 +9,19 @@ import type {
 } from '../types.js';
 import { cleanEnv, spawnCapture } from './process.js';
 import { parseSchema, SchemaError } from './schema.js';
+import { BUNDLED_SCHEMA } from './bundled-schema.js';
 
 export const MIN_CLI_VERSION = '2.0.1';
 
 const SCHEMA_TIMEOUT_MS = 10_000;
 const VERSION_TIMEOUT_MS = 5_000;
 const SCHEMA_MAX_CHARS = 8_000_000;
+
+export function bundledSchemaEnabled(env: NodeJS.ProcessEnv): boolean {
+  const value = env.ORDERLY_MCP_BUNDLED_SCHEMA;
+  if (value === undefined || value === '') return true;
+  return !['0', 'false', 'no', 'off'].includes(value.toLowerCase());
+}
 
 function compareVersions(a: string, b: string): number {
   const parse = (value: string): number[] =>
@@ -264,7 +271,7 @@ export async function locateCli(
         version: validated.version,
         schema: validated.schema,
       };
-      return { location, candidates, error: null };
+      return { location, candidates, error: null, bundledSchema: null };
     }
     // An explicit ORDERLY_BIN is authoritative: do not silently fall back.
     if (explicit) break;
@@ -274,6 +281,7 @@ export async function locateCli(
     location: null,
     candidates,
     error: buildDiscoveryError(candidates),
+    bundledSchema: bundledSchemaEnabled(env) ? BUNDLED_SCHEMA : null,
   };
 }
 

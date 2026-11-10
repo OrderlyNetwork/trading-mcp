@@ -53,6 +53,11 @@ export interface DiscoveryResult {
   location: CliLocation | null;
   candidates: CliCandidate[];
   error: string | null;
+  /**
+   * Schema shipped with the MCP, used for tool discovery when no compatible
+   * CLI is installed. It never makes the CLI available for execution.
+   */
+  bundledSchema: CliSchema | null;
 }
 
 export interface ToolResult {

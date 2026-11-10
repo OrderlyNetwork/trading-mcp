@@ -30,6 +30,12 @@ MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ orderly CLI ⇄ Or
     shorter, and variadic arguments use a hardcoded fallback.
 - A wallet/API key already set up in the CLI (`orderly auth-list` shows them)
 
+If no compatible CLI is found, the server still advertises the reviewed tool
+surface from a bundled `orderly schema` snapshot (v2.1.2). The tools keep their
+real schemas so MCP clients and registries can inspect them, but every call
+returns an install/repair message until a compatible CLI is available. Set
+`ORDERLY_MCP_BUNDLED_SCHEMA=0` to restore the fail-closed one-tool mode.
+
 ## Install
 
 ```sh
@@ -115,7 +121,7 @@ env = { ORDERLY_BIN = "/Users/you/.local/bin/orderly" }
 
 ## Tools
 
-The default `core` profile registers 16 tools:
+The default `core` profile registers 17 tools:
 
 | Tool | Kind | Purpose |
 | --- | --- | --- |
@@ -133,6 +139,7 @@ The default `core` profile registers 16 tools:
 | `leverage_get` | read | Read current leverage |
 | `leverage_set` | write | Change leverage |
 | `orderly_commands` / `orderly_read` / `orderly_run` | meta | Full CLI coverage; `orderly_read` is read-only |
+| `orderly_status` | meta | CLI discovery, schema source and configuration diagnostics |
 
 Everything else — algo/TP-SL orders, batch orders, Predict, trades, funding,
 history, symbols, fee tiers — is reached through the escape hatch:
@@ -161,17 +168,18 @@ Profiles add dedicated tools for domains:
 
 | `ORDERLY_MCP_PROFILE` | Tools |
 | --- | --- |
-| `core` (default) | 16 |
-| `predict` | core + all six Predict tools, including `predict_round` (22) |
-| `algo` | core + `algo_order_place`, `algo_order_cancel`, `algo_order_list` (19) |
-| `all` | every reviewed read command + every allowed trading mutation (68) |
-| `full` | `all` + `withdraw`, `faucet_usdc`, `faucet_account` (71; `faucet_account` requires CLI v2.1.0+) |
+| `core` (default) | 17 |
+| `predict` | core + all six Predict tools, including `predict_round` (23) |
+| `algo` | core + `algo_order_place`, `algo_order_cancel`, `algo_order_list` (20) |
+| `all` | every reviewed read command + every allowed trading mutation (69) |
+| `full` | `all` + `withdraw`, `faucet_usdc`, `faucet_account` (72; `faucet_account` requires CLI v2.1.0+) |
 
 ## Safety model
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `ORDERLY_BIN` | auto | Explicit CLI path; if set and invalid, no fallback |
+| `ORDERLY_BIN` | auto | Explicit CLI path; if set and invalid, no fallback to another binary (the bundled schema is still listed) |
+| `ORDERLY_MCP_BUNDLED_SCHEMA` | on | Set `0` to hide trading tools when no compatible CLI is found |
 | `ORDERLY_MCP_PROFILE` | `core` | Tool surface (see above) |
 | `ORDERLY_MCP_READ_ONLY` | off | Set `1` to disable every mutation |
 | `ORDERLY_MCP_NETWORK` | CLI config | Default network override |
@@ -244,17 +252,41 @@ Resources: `orderly://schema`, `orderly://accounts`, `orderly://config`,
 ```sh
 pnpm install
 pnpm typecheck     # tsc --noEmit
-pnpm test          # builds dist/ + 87 unit/protocol tests
+pnpm test          # builds dist/ + 90 unit/protocol tests
 pnpm build
 pnpm run doctor
 node dist/index.js tools   # print the registered tool list
+node scripts/update-bundled-schema.mjs --bin /path/to/orderly  # refresh the bundled schema
 ```
 
 Tests use a hermetic fake CLI (`test/fixtures/fake-orderly.mjs`), so they do not
 need network, keychain or the real binary.
 
 The CLI schema is loaded once at server startup. Restart the MCP server after
-upgrading the CLI or changing `ORDERLY_MCP_PROFILE` / `ORDERLY_BIN`.
+upgrading the CLI or changing `ORDERLY_MCP_PROFILE` / `ORDERLY_BIN`. The bundled
+schema (`src/cli/bundled-schema.ts`) is only used for discovery when no
+compatible CLI is found; refresh it when a new CLI release changes the command
+surface.
+
+## Docker / Glama inspection
+
+The repository includes a `Dockerfile` for stdio MCP harnesses such as Glama.
+It installs a pinned `orderly` CLI (so public market-data calls return live
+data), builds the server, and exposes it over SSE through `mcp-proxy`:
+
+```sh
+docker build -t orderly-trading-mcp .
+docker run --rm -it orderly-trading-mcp
+```
+
+This is an inspection convenience, not a production trading deployment: the
+container has no keys, and authenticated or mutating calls fail until it is
+configured. The npm package remains stdio-only.
+
+For Glama, follow [GLAMA.md](GLAMA.md). Glama generates its own image from the
+admin form, so the repository Dockerfiles are for local inspection only. The
+form must install the CLI and pin a release commit that contains the bundled
+schema; the GitHub `master` mirror can lag behind GitLab.
 
 ## Releasing
 
@@ -270,6 +302,8 @@ on a `verify` job (typecheck, tests, build, pack).
 3. `mirror_github_tag` pushes the release tag to GitHub.
    `.github/workflows/publish-registry.yaml` validates `server.json`, waits for
    the npm version, then publishes the MCP registry with GitHub OIDC.
+4. Update Glama's pinned commit SHA and build steps ([GLAMA.md](GLAMA.md)).
+   Glama scans the GitHub mirror, whose `master` branch can lag the release tag.
 
 Do not bump versions or create tags manually. The `version` lifecycle script
 (`scripts/sync-server-version.mjs`) keeps `server.json` in sync during the
@@ -287,7 +321,8 @@ provenance attestations.
 The MCP release is independent of CLI releases. CLI **v2.1.2** is released and
 recommended; v2.0.1 still works with fallbacks.
 
-There is no Docker image: this server is stdio-only, unlike the read-only MCP.
+A published Docker image is not provided. The `Dockerfile` is for inspection
+harnesses; the npm package remains stdio-only, unlike the read-only MCP.
 
 ## Not included (on purpose)
 

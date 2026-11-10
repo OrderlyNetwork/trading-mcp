@@ -1,0 +1,82 @@
+# Glama build configuration
+
+Glama does not use the repository `Dockerfile`. It generates its own image from
+the admin form at:
+
+`https://glama.ai/mcp/servers/OrderlyNetwork/trading-mcp/admin/dockerfile`
+
+Use the values below. They install the CLI (so public market-data tools return
+live data during inspection) and build the server from source. Without the CLI
+the server still lists the full bundled schema, so the tool surface is never
+reduced to `orderly_status`.
+
+Do not reuse the `OrderlyNetwork/orderly-mcp` Dockerfile that runs
+`dist/cli/index.js`; that is the documentation/SDK server. This listing is
+`OrderlyNetwork/trading-mcp` and runs `dist/index.js`.
+
+## Form values
+
+| Field | Value |
+| --- | --- |
+| Base image | `debian:trixie-slim` (default) |
+| Node.js version | default |
+| Python version | default (unused) |
+| Build steps | see JSON below |
+| CMD arguments | `["node","dist/index.js"]` |
+| Pinned commit SHA | the commit of the release you want inspected |
+| Environment variables schema | default |
+| Placeholder parameters | `{}` |
+
+Build steps:
+
+```json
+[
+  "npm install -g pnpm@12.18.0",
+  "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.1.2 sh /tmp/orderly-install.sh",
+  "ln -sf /root/.local/bin/orderly /usr/local/bin/orderly",
+  "pnpm install --frozen-lockfile --ignore-scripts",
+  "pnpm build"
+]
+```
+
+The generated CMD becomes `mcp-proxy -- node dist/index.js`. Do not add
+`--sse`: Glama wraps the stdio server itself.
+
+### Fallback: published npm package
+
+If the source build is not usable (for example, the pinned commit is not on the
+GitHub mirror yet), build from npm instead:
+
+```json
+[
+  "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.1.2 sh /tmp/orderly-install.sh",
+  "ln -sf /root/.local/bin/orderly /usr/local/bin/orderly",
+  "npm install -g @orderly.network/trading-mcp@<version>"
+]
+```
+
+Use CMD arguments `["orderly-trading-mcp"]` and leave **Pinned commit SHA**
+empty. Replace `<version>` with the release that contains the bundled schema.
+
+## Why pin the SHA
+
+Glama clones `github.com/OrderlyNetwork/trading-mcp`. That mirror is updated
+with release tags, not every commit, and its `master` branch can lag behind
+GitLab. After publishing a release:
+
+1. Get the release commit with `git rev-parse vX.Y.Z^{commit}`.
+2. Put that SHA in **Pinned commit SHA**.
+3. Click **Deploy**, then **Make Release**.
+
+If the build log checks out an old commit, the inspection runs old code and will
+again report only `orderly_status`.
+
+## What the inspection should show
+
+- `orderly_status` lists `Selected CLI: /root/.local/bin/orderly (v2.1.2)`.
+- `tools/list` returns 17 core tools: the 12 trading tools, `leverage_get`,
+  `orderly_commands`, `orderly_read`, `orderly_run`, and `orderly_status`.
+- `market_price` and `symbols` return live testnet data.
+- Authenticated calls (`positions_list`, `account_balance`) fail with
+  "No accounts found" because the inspection container has no keychain entries.
+  That is expected; trading cannot work without credentials.

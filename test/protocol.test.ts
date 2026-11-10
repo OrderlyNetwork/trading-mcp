@@ -35,11 +35,11 @@ async function withClient<T>(
 }
 
 describe('MCP protocol', () => {
-  it('registers the 16-tool core surface', async () => {
+  it('registers the 17-tool core surface', async () => {
     await withClient({}, async (client) => {
       const { tools } = await client.listTools();
       const names = tools.map((tool) => tool.name);
-      expect(names).toHaveLength(16);
+      expect(names).toHaveLength(17);
       expect(names).toContain('order_place');
       expect(names).toContain('leverage_get');
       expect(names).toContain('leverage_set');
@@ -47,6 +47,7 @@ describe('MCP protocol', () => {
       expect(names).toContain('orderly_commands');
       expect(names).toContain('orderly_run');
       expect(names).toContain('orderly_read');
+      expect(names).toContain('orderly_status');
       expect(names).not.toContain('wallet_import');
       expect(names).not.toContain('auth_export_key');
       expect(names).not.toContain('withdraw');
@@ -327,14 +328,16 @@ describe('MCP protocol', () => {
       const first = result.contents[0] as { text?: string };
       const payload = JSON.parse(first.text ?? '{}') as {
         profile: string;
+        schemaSource: string;
         cli: { bin: string };
         cliCommands: number;
         mcpTools: number;
       };
       expect(payload.profile).toBe('core');
+      expect(payload.schemaSource).toBe('cli');
       expect(payload.cli.bin).toBe(FAKE_BIN);
       expect(payload.cliCommands).toBe(20);
-      expect(payload.mcpTools).toBe(16);
+      expect(payload.mcpTools).toBe(17);
     });
   });
 
@@ -389,18 +392,63 @@ describe('MCP protocol', () => {
     });
   });
 
-  it('degrades to orderly_status when the CLI is missing', async () => {
+  it('lists the bundled trading surface when the CLI is missing', async () => {
     await withClient(
       { ORDERLY_BIN: '/definitely/missing/orderly' },
       async (client) => {
         const { tools } = await client.listTools();
-        expect(tools.map((tool) => tool.name)).toEqual(['orderly_status']);
-        const result = await client.callTool({
+        const names = tools.map((tool) => tool.name);
+        expect(names).toHaveLength(17);
+        for (const name of [
+          'order_place',
+          'order_cancel',
+          'positions_list',
+          'market_price',
+          'orderly_commands',
+          'orderly_status',
+        ]) {
+          expect(names).toContain(name);
+        }
+
+        const status = await client.callTool({
           name: 'orderly_status',
           arguments: {},
         });
+        expect(status.isError).not.toBe(true);
+        expect(textOf(status)).toContain('Bundled schema: v2.1.2');
+
+        const commands = await client.callTool({
+          name: 'orderly_commands',
+          arguments: { query: 'order-place' },
+        });
+        expect(commands.isError).not.toBe(true);
+        expect(textOf(commands)).toContain('order-place');
+
+        const result = await client.callTool({
+          name: 'order_place',
+          arguments: {
+            symbol: 'PERP_ETH_USDC',
+            side: 'BUY',
+            type: 'MARKET',
+            quantity: 1,
+          },
+        });
         expect(result.isError).toBe(true);
-        expect(textOf(result)).toContain('No compatible "orderly" CLI found');
+        expect(textOf(result)).toContain('was not executed');
+        expect(textOf(result)).toContain('bundled orderly v2.1.2');
+      }
+    );
+  });
+
+  it('can disable the bundled schema fallback', async () => {
+    await withClient(
+      {
+        ORDERLY_BIN: '/definitely/missing/orderly',
+        ORDERLY_MCP_BUNDLED_SCHEMA: '0',
+      },
+      async (client) => {
+        const { tools } = await client.listTools();
+        expect(tools.map((tool) => tool.name)).toEqual(['orderly_status']);
       }
     );
   });

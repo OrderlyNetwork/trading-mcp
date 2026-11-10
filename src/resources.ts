@@ -1,7 +1,8 @@
 import type { ServerContext } from './context.js';
+import { effectiveSchema } from './context.js';
 import { runOrderly } from './cli/run.js';
 import { readCliDefaultNetwork, resolveNetwork } from './network.js';
-import { buildTools } from './tools/generate.js';
+import { buildToolRegistry } from './tools/registry.js';
 import { APP_VERSION } from './version.js';
 
 export interface ResourceDefinition {
@@ -196,14 +197,14 @@ export async function readResource(
 ): Promise<ResourceContents> {
   switch (uri) {
     case 'orderly://schema': {
-      const schema = ctx.discovery.location?.schema;
+      const effective = effectiveSchema(ctx.discovery);
       return {
         contents: [
           {
             uri,
             mimeType: 'application/json',
-            text: schema
-              ? JSON.stringify(schema)
+            text: effective
+              ? JSON.stringify(effective.schema)
               : ctx.discovery.error ?? 'No compatible orderly CLI found.',
           },
         ],
@@ -219,7 +220,9 @@ export async function readResource(
           },
         ],
       };
-    case 'orderly://config':
+    case 'orderly://config': {
+      const effective = effectiveSchema(ctx.discovery);
+      const mcpTools = buildToolRegistry(ctx.commands, ctx.config).tools.length;
       return {
         contents: [
           {
@@ -235,6 +238,8 @@ export async function readResource(
                       schemaVersion: ctx.discovery.location.schema.version,
                     }
                   : null,
+                schemaSource: ctx.schemaSource ?? 'none',
+                schemaVersion: effective?.schema.version ?? null,
                 profile: ctx.config.profile,
                 readOnly: ctx.config.readOnly,
                 allowMainnet: ctx.config.allowMainnet,
@@ -248,11 +253,9 @@ export async function readResource(
                 },
                 timeoutMs: ctx.config.timeoutMs,
                 maxOutputChars: ctx.config.maxOutputChars,
-                cliCommands: ctx.discovery.location?.schema.commands.length ?? 0,
+                cliCommands: effective?.schema.commands.length ?? 0,
                 reviewedCommands: ctx.commands.length,
-                mcpTools: ctx.discovery.location
-                  ? buildTools(ctx.commands, ctx.config).length + 4
-                  : 1,
+                mcpTools,
                 error: ctx.discovery.error,
               },
               null,
@@ -261,6 +264,7 @@ export async function readResource(
           },
         ],
       };
+    }
     case 'orderly://guide':
       return {
         contents: [{ uri, mimeType: 'text/markdown', text: GUIDE }],

@@ -9,7 +9,7 @@ schema-driven adapter: discover commands, validate arguments, spawn the CLI.
 ```sh
 pnpm install
 pnpm typecheck     # tsc --noEmit (src + tests)
-pnpm test          # builds dist/ then runs vitest (87 tests)
+pnpm test          # builds dist/ then runs vitest (90 tests)
 pnpm build
 node dist/index.js doctor
 node dist/index.js tools
@@ -38,12 +38,14 @@ src/
 ├── cli/
 │   ├── locate.ts         # candidate discovery + schema validation
 │   ├── schema.ts         # manifest parsing/flattening/name normalization
+│   ├── bundled-schema.ts # generated v2.1.2 schema for discovery without a CLI
 │   ├── process.ts        # shell-free spawn, timeout, bounded output
 │   └── run.ts            # runOrderly wrapper
 └── tools/
     ├── generate.ts       # SchemaCommand -> MCP Tool (JSON Schema + annotations)
     ├── metadata.ts       # curated descriptions for core tools
     ├── manual.ts         # orderly_commands, orderly_read, orderly_run, leverage_get
+    ├── registry.ts       # one tool surface for the server and `tools` command
     └── status.ts         # orderly_status when the CLI is missing
 ```
 
@@ -77,6 +79,11 @@ Data flow: `orderly schema` at startup → flatten commands → policy filter �
 9. **Mutations are serialized** through a queue; do not run two at once.
 10. **`orderly_read` must never mutate.** It rejects `mutates: true` commands and
     stays annotated `readOnlyHint: true`; do not route mutations through it.
+11. **The bundled schema is discovery-only.** `src/cli/bundled-schema.ts` lets
+    clients and registries inspect the tool surface when no CLI is installed; it
+    must never be used to execute a command. Regenerate it with
+    `node scripts/update-bundled-schema.mjs --bin /path/to/orderly` when the CLI
+    command surface changes.
 
 ## CLI quirks encoded here
 
@@ -124,6 +131,9 @@ are present, and bump `MIN_CLI_VERSION` in `cli/locate.ts` only if required.
   validates `server.json`, waits for npm, then runs `mcp-publisher publish`
   with GitHub OIDC. `.github/workflows/release.yaml` was removed so npm is not
   published twice.
+- After a release, update Glama's pinned commit SHA and build steps (see
+  `GLAMA.md`). Glama scans the GitHub mirror, whose `master` branch can lag the
+  release tag.
 - Required GitLab CI/CD variables: `PUBLIC_NPM_REGISTRY`, `PUBLIC_NPM_TOKEN`,
   `GIT_USERNAME`, `GIT_TOKEN`, `GITHUB_MIRROR_TOKEN`. Optional:
   `INTERNAL_NPM_REGISTRY`, `INTERNAL_NPM_TOKEN`, `SLACK_WEBHOOK_URL`.
