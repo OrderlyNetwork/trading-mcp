@@ -5,6 +5,7 @@ import { ConfigError, loadConfig, type ServerConfig } from './config.js';
 import { flattenCommands } from './cli/schema.js';
 import { locateCli } from './cli/locate.js';
 import { runDoctor } from './doctor.js';
+import { runSetup } from './setup.js';
 import { createMcpServer } from './server.js';
 import { effectiveSchema, type ServerContext } from './context.js';
 import { buildToolRegistry } from './tools/registry.js';
@@ -26,6 +27,7 @@ function printHelp(): void {
       'Commands:',
       '  (none)    Start the MCP server over stdio',
       '  doctor    Check CLI discovery, configuration and stored accounts',
+      '  setup     Import an existing wallet in this terminal (interactive)',
       '  schema    Print the effective CLI schema as JSON (installed or bundled)',
       '  tools     Print the tools this configuration registers',
       '  --version Print the version',
@@ -80,6 +82,9 @@ async function main(): Promise<number> {
   }
   if (command === 'doctor') {
     return runDoctor();
+  }
+  if (command === 'setup') {
+    return runSetup(process.argv.slice(3));
   }
 
   let config: ServerConfig;
