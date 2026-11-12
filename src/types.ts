@@ -47,6 +47,11 @@ export interface CliLocation {
   bin: string;
   version: string;
   schema: CliSchema;
+  /**
+   * Where the executable came from: an explicit ORDERLY_BIN, the npm platform
+   * package this server depends on, or PATH.
+   */
+  kind: 'env' | 'bundled' | 'path';
 }
 
 export interface DiscoveryResult {

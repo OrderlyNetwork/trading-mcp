@@ -1,4 +1,5 @@
 import { accessSync, constants, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type {
@@ -7,11 +8,43 @@ import type {
   CliSchema,
   DiscoveryResult,
 } from '../types.js';
+import {
+  BUNDLED_CLI_VERSION,
+  bundledBinaryName,
+  bundledPackageName,
+} from './bundled-cli.js';
 import { cleanEnv, spawnCapture } from './process.js';
 import { parseSchema, SchemaError } from './schema.js';
 import { BUNDLED_SCHEMA } from './bundled-schema.js';
 
 export const MIN_CLI_VERSION = '2.0.1';
+
+const requireFromHere = createRequire(import.meta.url);
+
+/**
+ * Resolve the CLI binary shipped as an optional dependency for this platform.
+ * Returns null when the platform has no package, the package was skipped
+ * (--no-optional), or the install is incomplete.
+ */
+export function resolveBundledCli(
+  platform: string = process.platform,
+  arch: string = process.arch
+): string | null {
+  const pkg = bundledPackageName(platform, arch);
+  if (!pkg) return null;
+  let manifest: string;
+  try {
+    manifest = requireFromHere.resolve(`${pkg}/package.json`);
+  } catch {
+    return null;
+  }
+  const bin = path.join(
+    path.dirname(manifest),
+    'bin',
+    bundledBinaryName(platform)
+  );
+  return executableError(bin) === null ? bin : null;
+}
 
 const SCHEMA_TIMEOUT_MS = 10_000;
 const VERSION_TIMEOUT_MS = 5_000;
@@ -124,9 +157,18 @@ interface ValidatedCandidate {
   version?: string;
 }
 
+interface ValidateOptions {
+  /**
+   * Bundled binaries are pinned by package.json, so they are validated for a
+   * working schema but not against MIN_CLI_VERSION.
+   */
+  requireMinimum: boolean;
+}
+
 async function validateCandidate(
   bin: string,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  options: ValidateOptions
 ): Promise<ValidatedCandidate> {
   const problem = executableError(bin);
   if (problem === 'not found' || problem === 'not a file') {
@@ -207,7 +249,7 @@ async function validateCandidate(
     };
   }
 
-  if (!versionAtLeast(schema.version, MIN_CLI_VERSION)) {
+  if (options.requireMinimum && !versionAtLeast(schema.version, MIN_CLI_VERSION)) {
     return {
       candidate: {
         path: bin,
@@ -244,8 +286,11 @@ function buildDiscoveryError(candidates: CliCandidate[]): string {
           )
           .join('\n');
   return [
-    `No compatible "orderly" CLI found (need v${MIN_CLI_VERSION}+).`,
+    `No usable "orderly" CLI found (bundled v${BUNDLED_CLI_VERSION}, need v${MIN_CLI_VERSION}+ on PATH).`,
     tried,
+    '',
+    `This platform may have no bundled build (${process.platform}-${process.arch}),`,
+    'or the optional dependency was skipped (npm install --no-optional).',
     '',
     'Install the CLI:',
     '  curl -fsSL https://orderly.network/cli.sh | sh',
@@ -255,26 +300,57 @@ function buildDiscoveryError(candidates: CliCandidate[]): string {
   ].join('\n');
 }
 
-export async function locateCli(
-  env: NodeJS.ProcessEnv = process.env
-): Promise<DiscoveryResult> {
-  const explicit = env.ORDERLY_BIN?.trim();
-  const paths = explicit ? [explicit] : discoverCandidates(env);
-  const candidates: CliCandidate[] = [];
+interface CandidateSource {
+  path: string;
+  kind: CliLocation['kind'];
+}
 
-  for (const candidatePath of paths) {
-    const validated = await validateCandidate(candidatePath, env);
+export interface LocateOptions {
+  platform?: string;
+  arch?: string;
+  /** Test seam: overrides the bundled dependency lookup. */
+  bundledResolver?: (platform: string, arch: string) => string | null;
+}
+
+export async function locateCli(
+  env: NodeJS.ProcessEnv = process.env,
+  options: LocateOptions = {}
+): Promise<DiscoveryResult> {
+  const platform = options.platform ?? process.platform;
+  const arch = options.arch ?? process.arch;
+  const explicit = env.ORDERLY_BIN?.trim();
+  const resolveBundled = options.bundledResolver ?? resolveBundledCli;
+
+  const sources: CandidateSource[] = [];
+  if (explicit) {
+    sources.push({ path: explicit, kind: 'env' });
+  } else {
+    // The pinned binary wins over PATH: its schema and this server ship
+    // together, so a stale global install cannot change the tool surface.
+    const bundled = resolveBundled(platform, arch);
+    if (bundled) sources.push({ path: bundled, kind: 'bundled' });
+    for (const candidate of discoverCandidates(env)) {
+      sources.push({ path: candidate, kind: 'path' });
+    }
+  }
+
+  const candidates: CliCandidate[] = [];
+  for (const source of sources) {
+    const validated = await validateCandidate(source.path, env, {
+      requireMinimum: source.kind !== 'bundled',
+    });
     candidates.push(validated.candidate);
     if (validated.schema && validated.version) {
       const location: CliLocation = {
-        bin: candidatePath,
+        bin: source.path,
         version: validated.version,
         schema: validated.schema,
+        kind: source.kind,
       };
       return { location, candidates, error: null, bundledSchema: null };
     }
     // An explicit ORDERLY_BIN is authoritative: do not silently fall back.
-    if (explicit) break;
+    if (source.kind === 'env') break;
   }
 
   return {

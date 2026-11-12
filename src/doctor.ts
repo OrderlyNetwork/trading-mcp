@@ -1,6 +1,7 @@
 import type { ServerConfig } from './config.js';
 import { ConfigError, loadConfig } from './config.js';
 import { formatCandidate, locateCli } from './cli/locate.js';
+import { bundledPackageName } from './cli/bundled-cli.js';
 import { runOrderly } from './cli/run.js';
 import { readCliDefaultNetwork, resolveNetwork } from './network.js';
 import type { DiscoveryResult } from './types.js';
@@ -26,6 +27,15 @@ export function buildDiscoveryReport(
   if (discovery.location) {
     lines.push(
       `Selected CLI:   ${discovery.location.bin} (v${discovery.location.version})`
+    );
+    lines.push(
+      `CLI source:     ${
+        discovery.location.kind === 'bundled'
+          ? `bundled ${bundledPackageName(process.platform, process.arch) ?? ''}`.trim()
+          : discovery.location.kind === 'env'
+            ? 'ORDERLY_BIN'
+            : 'PATH'
+      }`
     );
     lines.push(`Schema version: ${discovery.location.schema.version}`);
     lines.push(`CLI commands:   ${discovery.location.schema.commands.length}`);
@@ -140,20 +150,17 @@ export async function runDoctor(): Promise<number> {
   }
 
   process.stdout.write('\nMCP client config:\n');
+  const serverEntry: Record<string, unknown> = {
+    command: 'npx',
+    args: ['-y', '@orderly.network/trading-mcp'],
+  };
+  // A bundled binary is resolved from this package's own node_modules; pinning
+  // its absolute path in the client config would break on every upgrade.
+  if (discovery.location.kind !== 'bundled') {
+    serverEntry.env = { ORDERLY_BIN: discovery.location.bin };
+  }
   process.stdout.write(
-    `${JSON.stringify(
-      {
-        mcpServers: {
-          'orderly-trading': {
-            command: 'npx',
-            args: ['-y', '@orderly.network/trading-mcp'],
-            env: { ORDERLY_BIN: discovery.location.bin },
-          },
-        },
-      },
-      null,
-      2
-    )}\n`
+    `${JSON.stringify({ mcpServers: { 'orderly-trading': serverEntry } }, null, 2)}\n`
   );
 
   return 0;
