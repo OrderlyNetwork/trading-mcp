@@ -1,61 +1,58 @@
 # Orderly Trading MCP
 
 MCP server that gives AI clients trading access to Orderly Network through the
-locally installed [`orderly` CLI](https://github.com/OrderlyNetwork/cli).
+[`orderly` CLI](https://github.com/OrderlyNetwork/cli).
+
+The CLI binary ships **inside this package** as an npm platform dependency
+(`@orderly.network/cli-<os>-<cpu>`), pinned to a known release. Installing the
+MCP is enough: there is no separate CLI install and no version drift, because
+the advertised tool schemas come from the same binary that executes them.
 
 Private keys live in the OS keychain. The MCP process **never sees them** and
-never signs anything — it only discovers the CLI's command surface, validates
+never signs anything — it discovers the CLI's command surface, validates
 arguments, and runs the CLI as a subprocess.
 
 ```
-MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ orderly CLI ⇄ Orderly API
-                                                     ↳ OS keychain
+MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ bundled orderly CLI ⇄ Orderly API
+                                                        ↳ OS keychain
 ```
 
 ## Requirements
 
 - Node.js >= 20
-- `orderly` CLI **v2.1.2+** recommended (v2.0.1 still works)
-  - v2.1.2 classifies faucet, Settle PnL and Predict business errors correctly,
-    allows full Predict dust closes below the minimum notional, and lets
-    Predict `dry_run` preview orders that are below the live minimum.
-  - v2.1.1 fixes the BID/ASK market short form, classifies price-scope and
-    max-quantity rejections as trading errors, and fixes `broker-status` DEX
-    authentication.
-  - v2.1.0 adds the Orderly Predict commands, `faucet-account`, and the
-    `longAbout`/`numArgs` schema fields used for richer descriptions and
-    variadic arguments.
-  - On v2.0.1 the MCP falls back cleanly: the `predict` profile has no predict
-    tools, `faucet-account` is absent (use `faucet_usdc`), descriptions are
-    shorter, and variadic arguments use a hardcoded fallback.
-- A wallet/API key already set up in the CLI (`orderly auth-list` shows them)
+- No separate `orderly` install. The pinned CLI (v2.2.0) is installed with the
+  package and used before anything on `PATH`.
+- An account to trade with. A fresh wallet takes three tool calls
+  (`wallet_create` → `wallet_register` → `wallet_add_key`). To import an
+  existing wallet, run `orderly-trading-mcp setup` in a terminal.
 
-If no compatible CLI is found, the server still advertises the reviewed tool
-surface from a bundled `orderly schema` snapshot (v2.1.2). The tools keep their
-real schemas so MCP clients and registries can inspect them, but every call
-returns an install/repair message until a compatible CLI is available. Set
+`ORDERLY_BIN` overrides the bundled binary — useful when developing against a
+CLI checkout, or on a platform with no bundled build. When set, it must be
+v2.0.1+; if it is invalid there is no fallback.
+
+If no usable binary is found (unsupported platform, or `npm install
+--no-optional`), the server still advertises the reviewed tool surface from the
+bundled `orderly schema` snapshot (v2.2.0). The tools keep their real schemas so
+MCP clients and registries can inspect them, but every call returns an
+install/repair message until a binary is available. Set
 `ORDERLY_MCP_BUNDLED_SCHEMA=0` to restore the fail-closed one-tool mode.
 
 ## Install
 
 ```sh
-# CLI (installs to ~/.local/bin)
-curl -fsSL https://orderly.network/cli.sh | sh
-
-# MCP server
 npm install -g @orderly.network/trading-mcp
 orderly-trading-mcp doctor
 ```
 
-`doctor` prints every CLI candidate it found, the selected binary, the effective
+`doctor` prints the selected binary and whether it is bundled, the effective
 profile/network, and the accounts visible in the keychain.
 
 ## Client configuration
 
-The reliable form sets `ORDERLY_BIN` explicitly. GUI clients often launch with a
-minimal `PATH`, so `~/.local/bin` may not be visible even though your terminal
-finds `orderly`. If the keychain has multiple accounts, also set
-`ORDERLY_MCP_ACCOUNT` to the account ID you want as the default.
+The bundled CLI is resolved from this package's own `node_modules`, so the
+minimal configuration needs no environment at all. If the keychain has multiple
+accounts, set `ORDERLY_MCP_ACCOUNT` to the account ID you want as the default.
+Set `ORDERLY_BIN` only when you want to pin an external CLI binary.
 
 **Claude Code / Cursor** (`.mcp.json` or `.cursor/mcp.json`):
 
@@ -64,10 +61,7 @@ finds `orderly`. If the keychain has multiple accounts, also set
   "mcpServers": {
     "orderly-trading": {
       "command": "npx",
-      "args": ["-y", "@orderly.network/trading-mcp"],
-      "env": {
-        "ORDERLY_BIN": "/Users/you/.local/bin/orderly"
-      }
+      "args": ["-y", "@orderly.network/trading-mcp"]
     }
   }
 }
@@ -80,8 +74,7 @@ finds `orderly`. If the keychain has multiple accounts, also set
   "servers": {
     "orderly-trading": {
       "command": "npx",
-      "args": ["-y", "@orderly.network/trading-mcp"],
-      "env": { "ORDERLY_BIN": "/Users/you/.local/bin/orderly" }
+      "args": ["-y", "@orderly.network/trading-mcp"]
     }
   }
 }
@@ -97,7 +90,6 @@ finds `orderly`. If the keychain has multiple accounts, also set
       "orderly-trading": {
         "command": ["npx", "-y", "@orderly.network/trading-mcp"],
         "environment": {
-          "ORDERLY_BIN": "/Users/you/.local/bin/orderly",
           "ORDERLY_MCP_TIMEOUT_MS": "180000"
         },
         "timeout": { "execution": 190000 }
@@ -116,16 +108,18 @@ Older OpenCode builds use the deprecated top-level `mcp.<name>` form; the
 [mcp_servers.orderly-trading]
 command = "npx"
 args = ["-y", "@orderly.network/trading-mcp"]
-env = { ORDERLY_BIN = "/Users/you/.local/bin/orderly" }
 ```
 
 ## Tools
 
-The default `core` profile registers 17 tools:
+The default `core` profile registers 20 tools:
 
 | Tool | Kind | Purpose |
 | --- | --- | --- |
 | `auth_list` | read | Stored accounts (public IDs only) |
+| `wallet_create` | write | Generate a wallet (step 1; key stays in the keychain) |
+| `wallet_register` | write | Register the account under a broker ID (step 2) |
+| `wallet_add_key` | write | Issue a read/trading API key (step 3) |
 | `account_balance` | read | Token holdings |
 | `positions_list` | read | Positions, account value, margin |
 | `order_list` | read | Working orders |
@@ -168,17 +162,20 @@ Profiles add dedicated tools for domains:
 
 | `ORDERLY_MCP_PROFILE` | Tools |
 | --- | --- |
-| `core` (default) | 17 |
-| `predict` | core + all six Predict tools, including `predict_round` (23) |
-| `algo` | core + `algo_order_place`, `algo_order_cancel`, `algo_order_list` (20) |
-| `all` | every reviewed read command + every allowed trading mutation (69) |
-| `full` | `all` + `withdraw`, `faucet_usdc`, `faucet_account` (72; `faucet_account` requires CLI v2.1.0+) |
+| `core` (default) | 20 |
+| `predict` | core + all six Predict tools, including `predict_round` (26) |
+| `algo` | core + `algo_order_place`, `algo_order_cancel`, `algo_order_list` (23) |
+| `all` | every reviewed read command + every allowed trading mutation (72) |
+| `full` | `all` + `withdraw`, `faucet_usdc`, `faucet_account` (75) |
+
+Wallet onboarding is in every profile; onboarding is not optional for a fresh
+install.
 
 ## Safety model
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `ORDERLY_BIN` | auto | Explicit CLI path; if set and invalid, no fallback to another binary (the bundled schema is still listed) |
+| `ORDERLY_BIN` | bundled | Override the bundled CLI. Must be v2.0.1+; if set and invalid, no fallback to another binary (the bundled schema is still listed) |
 | `ORDERLY_MCP_BUNDLED_SCHEMA` | on | Set `0` to hide trading tools when no compatible CLI is found |
 | `ORDERLY_MCP_PROFILE` | `core` | Tool surface (see above) |
 | `ORDERLY_MCP_READ_ONLY` | off | Set `1` to disable every mutation |
@@ -196,12 +193,16 @@ Profiles add dedicated tools for domains:
 
 Design rules:
 
-- **Keys never enter the MCP.** `wallet-create`, `wallet-import`,
-  `wallet-remove`, `wallet-logout`, `wallet-register`, `wallet-add-key`,
-  `wallet-revoke-key`, `auth-import`, `auth-logout`, `auth-cleanup`,
-  `broker-create` and `auth-export-key` are blocked in every profile, including
-  `orderly_run`. `auth-export-key` is read-only in the CLI manifest but prints a
-  private key, so it is denied explicitly.
+- **Keys never enter the MCP.** `auth-export-key` (prints a private key),
+  `wallet-import` and `auth-import` (need the secret typed by the user) are
+  blocked in every profile, including `orderly_run`. Import in a terminal with
+  `orderly-trading-mcp setup`. `wallet-remove`, `wallet-logout`,
+  `wallet-revoke-key`, `auth-logout`, `auth-cleanup` and `broker-create`
+  administer credentials and are blocked too.
+- **Onboarding is allowed, but cannot escalate.** `wallet-create`,
+  `wallet-register` and `wallet-add-key` generate their keys inside the CLI
+  process and return only addresses and public keys. `wallet-add-key` scope is
+  clamped to `read,trading`; `asset` scope (withdrawals) is rejected.
 - **Fail-closed mutations.** Only an explicit allowlist of trading commands can
   mutate. A new mutating CLI command stays invisible until it is reviewed.
 - **Fail-closed reads.** Read commands are allowlisted too, so a new read command
@@ -230,7 +231,7 @@ Errors include the CLI stderr and a hint based on the error kind:
 | --- | --- |
 | Usage/validation | Call `orderly_commands` for the exact spec |
 | API/trading rejection | Read the message; check symbol, price, quantity, margin and account state |
-| Authentication | Check `auth_list` / set up a key with the CLI |
+| Authentication | Check `auth_list`; a fresh install onboards with `wallet_create` → `wallet_register` → `wallet_add_key` |
 | Transient | Retry after a delay |
 | Multiple accounts | Pass `account=<id>` or set `ORDERLY_MCP_ACCOUNT` |
 | Faucet limit | The testnet faucet is limited per account; use another funded account or wait |
@@ -252,9 +253,10 @@ Resources: `orderly://schema`, `orderly://accounts`, `orderly://config`,
 ```sh
 pnpm install
 pnpm typecheck     # tsc --noEmit
-pnpm test          # builds dist/ + 90 unit/protocol tests
+pnpm test          # builds dist/ + unit and protocol tests
 pnpm build
 pnpm run doctor
+pnpm check:pin     # bundled schema, platform packages and pin agree
 node dist/index.js tools   # print the registered tool list
 node scripts/update-bundled-schema.mjs --bin /path/to/orderly  # refresh the bundled schema
 ```
@@ -263,15 +265,16 @@ Tests use a hermetic fake CLI (`test/fixtures/fake-orderly.mjs`), so they do not
 need network, keychain or the real binary.
 
 The CLI schema is loaded once at server startup. Restart the MCP server after
-upgrading the CLI or changing `ORDERLY_MCP_PROFILE` / `ORDERLY_BIN`. The bundled
-schema (`src/cli/bundled-schema.ts`) is only used for discovery when no
-compatible CLI is found; refresh it when a new CLI release changes the command
-surface.
+changing `ORDERLY_MCP_PROFILE` / `ORDERLY_BIN`. Bumping the CLI pin is one
+change in three places, enforced by `pnpm check:pin` (also part of
+`prepublishOnly`): the version in `src/cli/bundled-cli.ts`, the
+`@orderly.network/cli-*` versions in `package.json`, and the regenerated
+`src/cli/bundled-schema.ts`.
 
 ## Docker / Glama inspection
 
 The repository includes a `Dockerfile` for stdio MCP harnesses such as Glama.
-It installs a pinned `orderly` CLI (so public market-data calls return live
+It installs the pinned CLI release (so public market-data calls return live
 data), builds the server, and exposes it over SSE through `mcp-proxy`:
 
 ```sh
@@ -285,8 +288,8 @@ configured. The npm package remains stdio-only.
 
 For Glama, follow [GLAMA.md](GLAMA.md). Glama generates its own image from the
 admin form, so the repository Dockerfiles are for local inspection only. The
-form must install the CLI and pin a release commit that contains the bundled
-schema; the GitHub `master` mirror can lag behind GitLab.
+form must pin a release commit that contains the bundled schema; the GitHub
+`master` mirror can lag behind GitLab.
 
 ## Releasing
 
@@ -318,16 +321,20 @@ GitLab is the canonical repository; GitHub receives release tags only. The
 shared pipeline runs plain `npm publish`, so releases no longer carry npm
 provenance attestations.
 
-The MCP release is independent of CLI releases. CLI **v2.1.2** is released and
-recommended; v2.0.1 still works with fallbacks.
+The MCP release is independent of CLI releases, but it pins one: the
+`@orderly.network/cli-*` optional dependencies and the bundled schema move
+together when `package.json` is bumped. CLI **v2.2.0** is the current pin; an
+external `ORDERLY_BIN` must be v2.0.1+.
 
 A published Docker image is not provided. The `Dockerfile` is for inspection
 harnesses; the npm package remains stdio-only, unlike the read-only MCP.
 
 ## Not included (on purpose)
 
-- Key, wallet, auth and broker management tools.
+- Wallet import/export, key removal or rotation, and broker creation. Onboarding
+  a *new* wallet is available; handling existing key material is a terminal
+  (`orderly-trading-mcp setup`) or CLI operation.
 - HTTP transport. Exposing a trading server over the network needs its own
   authentication and threat model; stdio only for now.
-- Automatic CLI download. Install it explicitly; the installer verifies the
-  release checksum.
+- Automatic CLI download. The binary is an npm platform dependency resolved at
+  install time; it is never fetched at runtime.

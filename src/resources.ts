@@ -45,16 +45,14 @@ export const RESOURCE_DEFINITIONS: ResourceDefinition[] = [
 
 const GUIDE = `# Orderly trading MCP
 
-This server wraps the locally installed \`orderly\` CLI. Private keys live in the
-OS keychain; the MCP process never sees them and never signs anything itself.
+This server wraps the \`orderly\` CLI, whose binary ships with this package as a
+platform dependency (pinned release). Private keys live in the OS keychain; the
+MCP process never sees them and never signs anything itself.
 
-## Setup (outside the MCP)
+## Setup
 
-1. Install the CLI (v2.1.2 recommended; v2.0.1 works with fallbacks):
-
-   \`\`\`sh
-   curl -fsSL https://orderly.network/cli.sh | sh
-   \`\`\`
+1. Nothing to install: the pinned CLI binary is resolved from this package.
+   \`ORDERLY_BIN\` overrides it when you want a different build.
 
 2. Check accounts:
 
@@ -62,15 +60,17 @@ OS keychain; the MCP process never sees them and never signs anything itself.
    orderly auth-list
    \`\`\`
 
-3. If the list is empty, create and register a wallet, then add an API key:
+3. If the list is empty, onboard in three tool calls:
 
-   \`\`\`sh
-   orderly wallet-create --type EVM --network testnet
-   orderly wallet-register --broker-id demo --network testnet
-   orderly wallet-add-key --broker-id demo --scope read,trading --network testnet
-   \`\`\`
+   - \`wallet_create\` with \`type: "EVM"\` or \`"SOL"\`
+   - \`wallet_register\` with \`broker_id\` and the returned \`address\`
+   - \`wallet_add_key\` with \`address\` and \`broker_id\` (scope is read/trading only)
 
-Key and wallet management is intentionally not exposed as MCP tools.
+   To import an existing wallet instead, run \`orderly-trading-mcp setup\` in a
+   terminal; the private key is typed into the CLI prompt, never into the model.
+
+Wallet import/export, key removal and broker creation are intentionally not
+exposed as MCP tools.
 
 ## Before every trade
 
@@ -150,8 +150,10 @@ returns a generic exit code; the MCP adds a specific hint.
   \`ORDERLY_MCP_STRICT_PROFILE=1\`.
 - \`ORDERLY_MCP_ALLOW_UNKNOWN_READS=1\` exposes read commands that have not been
   reviewed by the MCP (off by default).
-- Key, wallet and auth management commands (create/import/export/logout) and
-  broker creation are never available.
+- Wallet import/export, key removal, auth administration and broker creation are
+  never available. Onboarding a new wallet (\`wallet_create\` → \`wallet_register\`
+  → \`wallet_add_key\`) is available; import an existing wallet with
+  \`orderly-trading-mcp setup\` in a terminal.
 `;
 
 export interface ResourceContents {

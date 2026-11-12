@@ -4,41 +4,49 @@ TypeScript MCP server that wraps the `orderly` CLI. The CLI is the only thing
 that touches keys, signs requests, or talks to the Orderly API. This server is a
 schema-driven adapter: discover commands, validate arguments, spawn the CLI.
 
+The CLI binary ships as npm platform packages (`@orderly.network/cli-<os>-<cpu>`)
+pinned in `optionalDependencies`, so users install only the MCP. The bundled
+schema is generated from that exact version.
+
 ## Commands
 
 ```sh
 pnpm install
 pnpm typecheck     # tsc --noEmit (src + tests)
-pnpm test          # builds dist/ then runs vitest (90 tests)
+pnpm test          # builds dist/ then runs vitest
 pnpm build
+pnpm check:pin     # pin, platform packages and bundled schema agree
 node dist/index.js doctor
 node dist/index.js tools
 node dist/index.js schema
+node dist/index.js setup   # interactive wallet import (needs a TTY)
 ```
 
-`ORDERLY_BIN=/path/to/orderly` overrides CLI discovery. The legacy Node CLI
-(v1.0.0) and v2.0.0 do not have `orderly schema`; the minimum is v2.0.1, and
-v2.1.2 is recommended (Predict, `faucet-account`, `longAbout`/`numArgs`, the
-market short-form fix, DEX auth and business-error classification).
+`ORDERLY_BIN=/path/to/orderly` overrides the bundled binary. The legacy Node CLI
+(v1.0.0) and v2.0.0 do not have `orderly schema`; the minimum is v2.0.1, and the
+current pin is v2.2.0. A bundled binary is never checked against
+`MIN_CLI_VERSION`: `package.json` pins it.
 
 ## Architecture
 
 ```
 src/
-├── index.ts              # bin: server (stdio), doctor, tools, schema
+├── index.ts              # bin: server (stdio), doctor, setup, tools, schema
 ├── server.ts             # MCP Server: tools, call dispatch, resources
 ├── context.ts            # discovery + config + flattened commands
 ├── config.ts             # env parsing, profiles, limits
-├── policy.ts             # fail-closed mutation/read allowlists, secret blocklist
+├── policy.ts             # fail-closed mutation/read allowlists, secret policies
 ├── args.ts               # pure `buildArgv` + validation + enum overrides
 ├── output.ts             # CLI stdout/stderr -> MCP tool result
 ├── network.ts            # CLI config defaultNetwork + MCP override
 ├── resources.ts          # orderly://schema|accounts|config|guide
 ├── doctor.ts             # discovery/config/account diagnostics
+├── setup.ts              # interactive wallet import via the CLI (human only)
 ├── cli/
-│   ├── locate.ts         # candidate discovery + schema validation
+│   ├── locate.ts         # bundled binary -> PATH discovery + schema validation
+│   ├── bundled-cli.ts    # pinned CLI version and platform package map
 │   ├── schema.ts         # manifest parsing/flattening/name normalization
-│   ├── bundled-schema.ts # generated v2.1.2 schema for discovery without a CLI
+│   ├── bundled-schema.ts # generated v2.2.0 schema for discovery without a binary
 │   ├── process.ts        # shell-free spawn, timeout, bounded output
 │   └── run.ts            # runOrderly wrapper
 └── tools/
@@ -49,46 +57,61 @@ src/
     └── status.ts         # orderly_status when the CLI is missing
 ```
 
-Data flow: `orderly schema` at startup → flatten commands → policy filter →
-`buildTools` → MCP `ListTools`. Calls go `buildArgv` → `spawn` → parse stdout →
-`ToolResult`.
+Data flow: `orderly schema` from the bundled binary at startup → flatten commands
+→ policy filter → `buildTools` → MCP `ListTools`. Calls go `buildArgv` → `spawn` →
+parse stdout → `ToolResult`.
 
 ## Invariants (do not break)
 
-1. **No key management.** `SECRET_COMMANDS` in `policy.ts` is absolute. Never add
-   the mutating `wallet-*` commands, `auth-import`, `auth-logout`,
-   `auth-cleanup`, `broker-create`, or `auth-export-key`. The last one is
-   `mutates:false` in the manifest but prints a private key; it is denied by name
-   on purpose. Read-only `wallet-list` / `wallet-show` are allowed.
-2. **Mutations are allowlisted, not denylisted.** A new mutating CLI command must
+1. **Three secret classes, all absolute.** `policy.ts` splits them:
+   `SECRET_EXPORT` (`auth-export-key`) prints a private key; `SECRET_INPUT`
+   (`wallet-import`, `auth-import`) needs the user to type the secret; both stay
+   off the tool surface forever. `LOCAL_ADMIN` (`wallet-remove`,
+   `wallet-logout`, `wallet-revoke-key`, `auth-logout`, `auth-cleanup`,
+   `broker-create`) administers stored credentials and is denied too. Read-only
+   `wallet-list` / `wallet-show` are allowed.
+2. **Onboarding is allowed on purpose.** `wallet-create`, `wallet-register` and
+   `wallet-add-key` generate their keys inside the CLI process and return only
+   addresses and public keys, so they are in `ONBOARDING_MUTATIONS`, available in
+   every profile. `wallet-add-key.scope` is clamped to `read,trading` in
+   `args.ts` and advertised as an enum; `asset` scope (withdrawals) must be
+   rejected, never passed through.
+3. **Mutations are allowlisted, not denylisted.** A new mutating CLI command must
    be reviewed and added to `TRADING_MUTATIONS` (or `FULL_ONLY_MUTATIONS`).
    Unknown mutating commands fail closed.
-3. **Reads are allowlisted too.** Add reviewed read commands to `READ_COMMANDS`.
+4. **Reads are allowlisted too.** Add reviewed read commands to `READ_COMMANDS`.
    Unknown reads stay hidden unless `ORDERLY_MCP_ALLOW_UNKNOWN_READS=1`.
-4. **Never use a shell.** Spawn with an argv array (`spawn`, not `exec`). Account
+5. **Never use a shell.** Spawn with an argv array (`spawn`, not `exec`). Account
    IDs and order IDs must never be shell-interpolated.
-5. **argv order matters.** `[command, ...flags, '--', ...positionals]`. Flags use
+6. **argv order matters.** `[command, ...flags, '--', ...positionals]`. Flags use
    `--name=value`. Do not put flags before the subcommand.
-6. **stdin is closed.** Interactive CLI prompts must fail fast, not hang.
-7. **stdout is the MCP protocol channel.** Never `console.log` in server mode.
+7. **stdin is closed.** Interactive CLI prompts must fail fast, not hang. The one
+   exception is `setup`, which requires a TTY and inherits stdio.
+8. **stdout is the MCP protocol channel.** Never `console.log` in server mode.
    Debug output goes to `process.stderr` behind `ORDERLY_MCP_DEBUG`.
-8. **`--network` is always passed** with the resolved value. Resolution order:
+9. **`--network` is always passed** with the resolved value. Resolution order:
    per-call `network` → `ORDERLY_MCP_NETWORK` → `~/.orderly-cli/config.json`
    `defaultNetwork` → testnet. `orderly_run` and `orderly_read` accept a
    top-level `network`; do not drop it.
-9. **Mutations are serialized** through a queue; do not run two at once.
-10. **`orderly_read` must never mutate.** It rejects `mutates: true` commands and
+10. **Mutations are serialized** through a queue; do not run two at once.
+11. **`orderly_read` must never mutate.** It rejects `mutates: true` commands and
     stays annotated `readOnlyHint: true`; do not route mutations through it.
-11. **The bundled schema is discovery-only.** `src/cli/bundled-schema.ts` lets
-    clients and registries inspect the tool surface when no CLI is installed; it
-    must never be used to execute a command. Regenerate it with
-    `node scripts/update-bundled-schema.mjs --bin /path/to/orderly` when the CLI
-    command surface changes.
+12. **The bundled schema is discovery-only.** `src/cli/bundled-schema.ts` lets
+    clients and registries inspect the tool surface when no binary is available;
+    it must never be used to execute a command. It is generated from the pinned
+    release; `pnpm check:pin` fails the release when the schema version, the
+    `optionalDependencies` pin and `bundled-cli.ts` disagree.
 
 ## CLI quirks encoded here
 
 - `order-place.quantity` is optional in the manifest but required by the CLI in
   both forms → `REQUIRED_OVERRIDES`.
+- `wallet-register` needs `broker_id` and `address`, `wallet-add-key` needs
+  `address`; without them the CLI prompts, and a prompt under MCP would hang →
+  `REQUIRED_OVERRIDES`.
+- `wallet-add-key.scope` is free-form in the manifest. The MCP exposes
+  `read`/`trading` as an enum and rejects anything else in `buildArgv`, because
+  `asset` scope can withdraw funds.
 - `leverage` is read-only when `value` is omitted and mutating when present →
   split into `leverage_get` (manual read tool) and `leverage_set` (generated).
 - `order-place.side` accepts `BID`/`ASK` short forms the manifest does not list.
@@ -114,8 +137,11 @@ To add a core tool:
 To add a read-only escape-hatch command, add it to `READ_COMMANDS`; otherwise it
 stays hidden.
 
-To support a new CLI release: run `orderly schema`, check `longAbout`/`numArgs`
-are present, and bump `MIN_CLI_VERSION` in `cli/locate.ts` only if required.
+To support a new CLI release: bump `BUNDLED_CLI_VERSION` in
+`src/cli/bundled-cli.ts`, update the six `@orderly.network/cli-*` versions in
+`package.json`, regenerate `src/cli/bundled-schema.ts` from that binary, then
+run `pnpm check:pin`. Bump `MIN_CLI_VERSION` in `cli/locate.ts` only when an
+external `ORDERLY_BIN` genuinely needs a newer CLI.
 
 ## Releasing
 
@@ -141,20 +167,23 @@ are present, and bump `MIN_CLI_VERSION` in `cli/locate.ts` only if required.
 
 ## CLI dependency
 
-CLI **v2.1.2** is released (80 commands: Predict, `faucet-account`, the
-`longAbout`/`numArgs` schema fields, the market short-form fix, trading-error
-classification and DEX auth). The MCP requires v2.0.1 minimum and falls back
-cleanly on it: no Predict tools, no `faucet-account`, shorter descriptions, and
-the hardcoded variadic fallback. `MIN_CLI_VERSION` is in `cli/locate.ts`.
+The MCP pins CLI **v2.2.0** (80 commands) and ships its binary as six npm
+platform packages. There is no supported-CLI matrix any more: a bundled binary
+is always the pinned release, and only an explicit `ORDERLY_BIN` override is
+validated against `MIN_CLI_VERSION` (v2.0.1, for developers working against an
+unreleased CLI). The CLI itself is under `../cli`; platform packages are packed
+by its `scripts/npm-platforms.mjs` and published by its release workflow.
 
-The local CLI HEAD is the tagged v2.1.2 release commit.
+When the pinned platform package is missing (unsupported platform, `--no-optional`,
+offline mirror), the MCP falls back to `ORDERLY_BIN`, then `PATH`, then the
+bundled schema in discovery-only mode. `doctor` reports which source won.
 
 ## Tests
 
 - `test/args.test.ts` — argv construction, enums, variadics, required overrides,
-  numeric validation and the BID/ASK market translation.
-- `test/policy.test.ts` — secret blocks, fail-closed read/mutation allowlists,
-  profiles, read-only.
+  numeric validation, the BID/ASK market translation and the wallet scope clamp.
+- `test/policy.test.ts` — secret classes, onboarding allowlist, fail-closed
+  read/mutation allowlists, profiles, read-only.
 - `test/config.test.ts` — default account and policy switches.
 - `test/output.test.ts` — truncation, partial batch failures and error hints.
 - `test/run.test.ts` — spawn, exit codes, timeout, truncation.
@@ -162,6 +191,9 @@ The local CLI HEAD is the tagged v2.1.2 release commit.
 - `test/protocol.test.ts` — real stdio MCP client against the fake CLI.
 - `test/schema.test.ts` — conditional JSON Schema constraints for tools.
 - `test/args-conditional.test.ts` — conditional argument validation.
+- `test/bundled-cli.test.ts` — platform package map, bundled-before-PATH
+  resolution, ORDERLY_BIN override, no-install fallback.
+- `test/setup.test.ts` — TTY refusal, missing CLI, wallet-import argv.
 
 The fake CLI (`test/fixtures/fake-orderly.mjs`) serves `schema`, echoes argv, and
 simulates failures/timeouts via `FAKE_MODE`. `pretest` runs `npm run build` so the

@@ -1,9 +1,11 @@
 # Inspection image for Glama and other stdio MCP harnesses.
 #
-# It installs the orderly CLI so the trading tools can actually execute during
-# inspection, builds this server, and exposes it over SSE through mcp-proxy.
-# The bundled schema still keeps the full tool surface visible if the CLI is
-# removed or fails to start.
+# It installs the pinned CLI release so the trading tools can actually execute
+# during inspection, builds this server, and exposes it over SSE through
+# mcp-proxy. The npm package resolves the same binary from
+# @orderly.network/cli-<os>-<cpu>; this image installs it with the release
+# installer because the platform packages are consumed through npm and the image
+# copies only package.json/lockfile.
 #
 # Build: docker build -t orderly-trading-mcp .
 # Run:   docker run --rm -it orderly-trading-mcp
@@ -11,7 +13,7 @@ FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
-    ORDERLY_VERSION=v2.1.2 \
+    ORDERLY_VERSION=v2.2.0 \
     ORDERLY_BIN=/root/.local/bin/orderly
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
