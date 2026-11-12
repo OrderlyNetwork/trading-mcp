@@ -2,25 +2,50 @@ import type { ServerConfig } from './config.js';
 import type { SchemaCommand } from './types.js';
 
 /**
- * Commands that would move, export, or create secrets. These are never exposed,
- * in any profile, including through orderly_run.
+ * Commands that can print secret material. Never exposed, in any profile,
+ * including through orderly_run.
  *
  * auth-export-key is read-only in the CLI manifest (mutates=false) but prints a
- * private key, so it must be denied explicitly.
+ * private key, so it must be denied by name.
  */
-export const SECRET_COMMANDS: ReadonlySet<string> = new Set([
-  'auth-export-key',
-  'auth-import',
-  'auth-logout',
-  'auth-cleanup',
-  'wallet-create',
+export const SECRET_EXPORT: ReadonlySet<string> = new Set(['auth-export-key']);
+
+/**
+ * Commands whose secret is supplied by the user. Passing it as an argument
+ * would put it in the model's context and in the process list, so they are not
+ * tools: run `orderly-trading-mcp setup` (or the CLI) in a terminal instead.
+ */
+export const SECRET_INPUT: ReadonlySet<string> = new Set([
   'wallet-import',
+  'auth-import',
+]);
+
+/**
+ * Local key/credential administration. No secret is returned, but an agent
+ * should not remove wallets, revoke keys or rotate credentials on its own.
+ */
+export const LOCAL_ADMIN: ReadonlySet<string> = new Set([
   'wallet-remove',
   'wallet-logout',
+  'wallet-revoke-key',
+  'auth-logout',
+  'auth-cleanup',
+  'broker-create',
+]);
+
+/**
+ * Wallet onboarding. The private key is generated and stored inside the CLI
+ * process and is never returned (wallet-add-key returns the public key), so
+ * these are safe to expose. They are available in every profile: without them
+ * a fresh install has no account to trade with.
+ *
+ * wallet-add-key additionally has its `scope` clamped to read/trading in
+ * args.ts; `asset` scope can withdraw funds and is never granted by the MCP.
+ */
+export const ONBOARDING_MUTATIONS: ReadonlySet<string> = new Set([
+  'wallet-create',
   'wallet-register',
   'wallet-add-key',
-  'wallet-revoke-key',
-  'broker-create',
 ]);
 
 /** Internal-only command; the MCP exposes the schema as a resource instead. */
@@ -152,10 +177,22 @@ export function isCommandAllowed(
   command: SchemaCommand,
   config: ServerConfig
 ): PolicyDecision {
-  if (SECRET_COMMANDS.has(command.path)) {
+  if (SECRET_EXPORT.has(command.path)) {
     return {
       allowed: false,
-      reason: `"${command.path}" manages keys or credentials and is not available through the MCP. Use the orderly CLI directly.`,
+      reason: `"${command.path}" prints secret material and is not available through the MCP. Use the orderly CLI directly.`,
+    };
+  }
+  if (SECRET_INPUT.has(command.path)) {
+    return {
+      allowed: false,
+      reason: `"${command.path}" requires a secret to be typed by the user and is not available through the MCP. Run \`orderly-trading-mcp setup\` in a terminal.`,
+    };
+  }
+  if (LOCAL_ADMIN.has(command.path)) {
+    return {
+      allowed: false,
+      reason: `"${command.path}" administers stored keys and credentials; use the orderly CLI directly.`,
     };
   }
   if (INTERNAL_COMMANDS.has(command.path)) {
@@ -182,6 +219,7 @@ export function isCommandAllowed(
     }
     const allowed =
       TRADING_MUTATIONS.has(command.path) ||
+      ONBOARDING_MUTATIONS.has(command.path) ||
       (config.profile === 'full' && FULL_ONLY_MUTATIONS.has(command.path));
     if (!allowed) {
       return {
@@ -203,6 +241,8 @@ export function visibleCommands(
 function profileCommandSet(config: ServerConfig): Set<string> | null {
   if (config.profile === 'all' || config.profile === 'full') return null;
   const selected = new Set<string>(CORE_COMMANDS);
+  // Onboarding is not optional: without it a fresh install cannot trade.
+  for (const path of ONBOARDING_MUTATIONS) selected.add(path);
   if (config.profile === 'predict') {
     for (const command of PREDICT_COMMANDS) selected.add(command);
   }

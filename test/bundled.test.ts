@@ -31,9 +31,12 @@ describe('bundled schema', () => {
         'leverage_set',
       ])
     );
+    expect(names).toContain('wallet_create');
+    expect(names).toContain('wallet_register');
+    expect(names).toContain('wallet_add_key');
     expect(names).not.toContain('wallet_import');
-    expect(names).not.toContain('wallet_create');
     expect(names).not.toContain('auth_export_key');
+    expect(names).not.toContain('wallet_remove');
     expect(names).not.toContain('withdraw');
   });
 });

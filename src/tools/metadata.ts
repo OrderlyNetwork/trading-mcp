@@ -14,6 +14,21 @@ export const TOOL_METADATA: Record<string, ToolMetadata> = {
     description:
       'List stored API-key accounts: account ID, wallet address, network and public key. No secrets are returned. Use an accountId from this list as the `account` argument on other tools. Call this first when the account is unknown.',
   },
+  'wallet-create': {
+    title: 'Create a wallet (onboarding step 1)',
+    description:
+      'Generate a new EVM or SOL wallet and store its private key in the OS keychain. Only the address is returned; the private key is never printed and never leaves the CLI process. The wallet is not tradeable until wallet_register and wallet_add_key run. To use an existing wallet instead, ask the user to run `orderly-trading-mcp setup` in a terminal.',
+  },
+  'wallet-register': {
+    title: 'Register an account (onboarding step 2)',
+    description:
+      "Register the wallet with Orderly under a broker ID (for example \"demo\" on testnet). This creates the account record on the exchange and returns the account ID. Requires the wallet address from wallet_create. Ask the user for the broker ID; do not invent one.",
+  },
+  'wallet-add-key': {
+    title: 'Issue an API key (onboarding step 3)',
+    description:
+      'Create an Orderly API key for the wallet, store it in the OS keychain and return the public key plus the accountId used by every other tool. Only read and trading scope can be granted through the MCP; asset (withdrawal) scope must be added with the CLI directly. Requires the wallet address and, for a new account, the broker ID.',
+  },
   'account-balance': {
     title: 'Account balance',
     description:

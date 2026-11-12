@@ -267,14 +267,21 @@ describe('MCP protocol', () => {
     );
   });
 
-  it('blocks secret commands through the escape hatch', async () => {
+  it('blocks secret-input and secret-export commands through the escape hatch', async () => {
     await withClient({}, async (client) => {
-      const result = await client.callTool({
+      const imported = await client.callTool({
         name: 'orderly_run',
         arguments: { command: 'wallet-import' },
       });
-      expect(result.isError).toBe(true);
-      expect(textOf(result)).toContain('manages keys or credentials');
+      expect(imported.isError).toBe(true);
+      expect(textOf(imported)).toContain('requires a secret to be typed');
+
+      const exported = await client.callTool({
+        name: 'orderly_run',
+        arguments: { command: 'auth-export-key' },
+      });
+      expect(exported.isError).toBe(true);
+      expect(textOf(exported)).toContain('prints secret material');
     });
   });
 
@@ -399,7 +406,7 @@ describe('MCP protocol', () => {
       async (client) => {
         const { tools } = await client.listTools();
         const names = tools.map((tool) => tool.name);
-        expect(names).toHaveLength(17);
+        expect(names).toHaveLength(20);
         for (const name of [
           'order_place',
           'order_cancel',

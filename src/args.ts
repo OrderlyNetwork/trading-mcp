@@ -25,6 +25,9 @@ const REQUIRED_OVERRIDES: Record<string, readonly string[]> = {
   leverage: ['symbol', 'value'],
   'broker-status': ['address'],
   'wallet-show': ['address'],
+  // Interactively the CLI prompts; the MCP must never spawn a prompt.
+  'wallet-register': ['broker_id', 'address'],
+  'wallet-add-key': ['address'],
 };
 
 /** Required argument parameter names, including CLI quirks the manifest misses. */
@@ -158,6 +161,11 @@ const ENUM_OVERRIDES: Record<string, Record<string, readonly string[]>> = {
   // not order types. Only expose values the filter actually accepts.
   'order-list': {
     order_type: ['LIMIT', 'MARKET', 'IOC', 'FOK', 'POST_ONLY'],
+  },
+  // Free-form in the manifest, but the MCP only ever grants these two: an
+  // `asset` key can withdraw funds. Enforced in buildArgv as well.
+  'wallet-add-key': {
+    scope: ['read', 'trading'],
   },
 };
 
@@ -325,6 +333,36 @@ export function buildArgv(
       };
     }
     provided.set(binding.param, value);
+  }
+
+  // wallet-add-key: an `asset`-scoped key can withdraw funds. The MCP only
+  // ever issues read/trading keys, whatever the model sends.
+  if (cmd.path === 'wallet-add-key') {
+    const raw = provided.get('scope');
+    if (typeof raw === 'string' && raw.trim() !== '') {
+      const scopes = [
+        ...new Set(
+          raw
+            .split(',')
+            .map((scope) => scope.trim().toLowerCase())
+            .filter((scope) => scope.length > 0)
+        ),
+      ];
+      const blocked = scopes.filter(
+        (scope) => scope !== 'read' && scope !== 'trading'
+      );
+      if (blocked.length > 0) {
+        return {
+          error: `Argument "scope" may only contain read and/or trading through the MCP (got "${blocked.join(
+            ', '
+          )}"). Asset (withdrawal) scope must be granted with the orderly CLI directly.`,
+        };
+      }
+      provided.set('scope', scopes.join(','));
+    } else if (raw !== undefined && raw !== null) {
+      // An empty scope would send `--scope=`; let the CLI apply its default.
+      provided.delete('scope');
+    }
   }
 
   const required = new Set(requiredParams(cmd));

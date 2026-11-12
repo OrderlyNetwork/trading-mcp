@@ -95,9 +95,10 @@ function buildInstructions(ctx: ServerContext): string {
     '',
     '- Call auth_list first when the account ID is unknown.',
     '- Before any mutating call, call it with dry_run=true when supported, show the user the exact request, then repeat with dry_run=false.',
+    '- No account yet? Onboard in order: wallet_create (ask the user for EVM or SOL), wallet_register (ask for the broker ID), wallet_add_key. Then use the returned accountId.',
     '- For tasks without a dedicated tool, call orderly_commands then orderly_run. Never guess argument names.',
     '- Symbols are uppercase, e.g. PERP_ETH_USDC. Predict round symbols come from predict_rounds; never construct or reuse one.',
-    '- Key, wallet and auth management is not available here; ask the user to use the CLI directly.',
+    '- Importing an existing wallet, exporting keys and removing keys are not tools here; the user does those in a terminal with `orderly-trading-mcp setup` or the CLI.',
     '',
     `Profile: ${ctx.config.profile}. Read-only: ${
       ctx.config.readOnly ? 'yes' : 'no'

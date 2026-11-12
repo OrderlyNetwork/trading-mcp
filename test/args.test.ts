@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildArgv } from '../src/args.js';
+import type { SchemaArg, SchemaCommand } from '../src/types.js';
 import { command } from './helpers.js';
 
 const testnet = { network: 'testnet' as const };
@@ -341,5 +342,95 @@ describe('buildArgv', () => {
         '1',
       ],
     });
+  });
+});
+
+describe('wallet onboarding argv', () => {
+  const arg = (name: string, long = name.replace(/_/g, '-')): SchemaArg => ({
+    name,
+    long,
+    short: null,
+    valueName: name.toUpperCase(),
+    required: false,
+    takesValue: true,
+    possibleValues: [],
+    defaultValue: null,
+    numArgs: null,
+    help: null,
+  });
+
+  const addKey: SchemaCommand = {
+    path: 'wallet-add-key',
+    about: 'Add Orderly API key for trading (Step 3 of setup)',
+    longAbout: null,
+    mutates: true,
+    args: [arg('address'), arg('scope'), arg('broker_id')],
+    subcommands: [],
+  };
+
+  const register: SchemaCommand = {
+    path: 'wallet-register',
+    about: 'Register an Orderly account with your wallet (Step 2 of setup)',
+    longAbout: null,
+    mutates: true,
+    args: [arg('broker_id'), arg('address')],
+    subcommands: [],
+  };
+
+  it('accepts read/trading scope and normalizes it', () => {
+    const result = buildArgv(
+      addKey,
+      { address: '0xabc', broker_id: 'demo', scope: 'TRADING, read,read' },
+      testnet
+    );
+    expect(result).toEqual({
+      argv: [
+        'wallet-add-key',
+        '--network=testnet',
+        '--address=0xabc',
+        '--scope=trading,read',
+        '--broker-id=demo',
+      ],
+    });
+  });
+
+  it('refuses asset scope, which can withdraw funds', () => {
+    const result = buildArgv(
+      addKey,
+      { address: '0xabc', broker_id: 'demo', scope: 'read,trading,asset' },
+      testnet
+    );
+    expect(result).toHaveProperty('error');
+    expect((result as { error: string }).error).toContain(
+      'may only contain read and/or trading'
+    );
+  });
+
+  it('drops an empty scope so the CLI applies its default', () => {
+    const result = buildArgv(
+      addKey,
+      { address: '0xabc', broker_id: 'demo', scope: '' },
+      testnet
+    );
+    expect(result).toEqual({
+      argv: [
+        'wallet-add-key',
+        '--network=testnet',
+        '--address=0xabc',
+        '--broker-id=demo',
+      ],
+    });
+  });
+
+  it('requires the arguments the CLI would otherwise prompt for', () => {
+    const noAddress = buildArgv(addKey, { broker_id: 'demo' }, testnet);
+    expect((noAddress as { error: string }).error).toContain(
+      'Missing required argument "address"'
+    );
+
+    const noBroker = buildArgv(register, { address: '0xabc' }, testnet);
+    expect((noBroker as { error: string }).error).toContain(
+      'Missing required argument "broker_id"'
+    );
   });
 });

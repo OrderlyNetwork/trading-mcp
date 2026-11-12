@@ -14,12 +14,62 @@ const core = loadConfig({
 
 describe('policy', () => {
   it('never exposes secret or key-management commands', () => {
-    expect(isCommandAllowed(command('auth-export-key'), core).allowed).toBe(
-      false
+    for (const path of [
+      'auth-export-key',
+      'auth-import',
+      'wallet-import',
+      'wallet-remove',
+      'wallet-logout',
+      'wallet-revoke-key',
+      'auth-logout',
+      'auth-cleanup',
+      'broker-create',
+    ]) {
+      const cmd = { ...command('wallet-import'), path };
+      expect(isCommandAllowed(cmd, core).allowed, path).toBe(false);
+      expect(
+        isCommandAllowed(cmd, { ...core, profile: 'full' as const }).allowed,
+        path
+      ).toBe(false);
+    }
+  });
+
+  it('explains why a secret command is unavailable', () => {
+    expect(
+      isCommandAllowed(command('auth-export-key'), core).reason
+    ).toContain('prints secret material');
+    expect(isCommandAllowed(command('wallet-import'), core).reason).toContain(
+      'requires a secret to be typed'
     );
-    expect(isCommandAllowed(command('wallet-import'), core).allowed).toBe(
-      false
-    );
+  });
+
+  it('exposes wallet onboarding in every profile', () => {
+    const onboarding = [
+      'wallet-create',
+      'wallet-register',
+      'wallet-add-key',
+    ].map((path) => ({ ...command('wallet-import'), path, mutates: true }));
+
+    for (const command of onboarding) {
+      for (const profile of ['core', 'predict', 'algo', 'all', 'full'] as const) {
+        expect(
+          isCommandAllowed(command, { ...core, profile }).allowed,
+          `${command.path} in ${profile}`
+        ).toBe(true);
+      }
+      expect(
+        isCommandAllowed(command, { ...core, readOnly: true }).allowed,
+        `${command.path} read-only`
+      ).toBe(false);
+    }
+
+    const visible = commandsForProfile(
+      [...fixtureSchema.commands, ...onboarding],
+      core
+    ).map((cmd) => cmd.path);
+    expect(visible).toContain('wallet-create');
+    expect(visible).toContain('wallet-register');
+    expect(visible).toContain('wallet-add-key');
   });
 
   it('fails closed for unreviewed read commands', () => {

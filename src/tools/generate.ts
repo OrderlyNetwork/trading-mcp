@@ -42,7 +42,7 @@ function propertyFor(
     return { type: 'boolean', description };
   }
 
-  if (isEnumArg(arg)) {
+  if (isEnumArg(arg) || enumValuesFor(cmd.path, arg).length > 0) {
     const values = enumValuesFor(cmd.path, arg);
     return {
       type: 'string',
