@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { DIST_INDEX, FAKE_BIN, stringEnv } from './helpers.js';
+import { BUNDLED_SCHEMA } from '../src/cli/bundled-schema.js';
 
 interface TextContent {
   type: string;
@@ -415,7 +416,7 @@ describe('MCP protocol', () => {
           arguments: {},
         });
         expect(status.isError).not.toBe(true);
-        expect(textOf(status)).toContain('Bundled schema: v2.1.2');
+        expect(textOf(status)).toContain(`Bundled schema: v${BUNDLED_SCHEMA.version}`);
 
         const commands = await client.callTool({
           name: 'orderly_commands',
@@ -435,7 +436,7 @@ describe('MCP protocol', () => {
         });
         expect(result.isError).toBe(true);
         expect(textOf(result)).toContain('was not executed');
-        expect(textOf(result)).toContain('bundled orderly v2.1.2');
+        expect(textOf(result)).toContain(`bundled orderly v${BUNDLED_SCHEMA.version}`);
       }
     );
   });
