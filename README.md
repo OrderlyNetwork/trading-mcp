@@ -20,7 +20,7 @@ MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ bundled orderly CL
 ## Requirements
 
 - Node.js >= 20
-- No separate `orderly` install. The pinned CLI (v2.2.0) is installed with the
+- No separate `orderly` install. The pinned CLI (v2.1.2) is installed with the
   package and used before anything on `PATH`.
 - An account to trade with. A fresh wallet takes three tool calls
   (`wallet_create` → `wallet_register` → `wallet_add_key`). To import an
@@ -32,7 +32,7 @@ v2.0.1+; if it is invalid there is no fallback.
 
 If no usable binary is found (unsupported platform, or `npm install
 --no-optional`), the server still advertises the reviewed tool surface from the
-bundled `orderly schema` snapshot (v2.2.0). The tools keep their real schemas so
+bundled `orderly schema` snapshot (v2.1.2). The tools keep their real schemas so
 MCP clients and registries can inspect them, but every call returns an
 install/repair message until a binary is available. Set
 `ORDERLY_MCP_BUNDLED_SCHEMA=0` to restore the fail-closed one-tool mode.
@@ -286,6 +286,17 @@ This is an inspection convenience, not a production trading deployment: the
 container has no keys, and authenticated or mutating calls fail until it is
 configured. The npm package remains stdio-only.
 
+Two Dockerfiles, for two different inputs:
+
+| File | Builds from | Use |
+| --- | --- | --- |
+| `Dockerfile` | this repository's source (`COPY src`) | local inspection; the same steps as Glama's source build |
+| `Dockerfile.glama` | the published npm package (`ARG ORDERLY_TRADING_MCP_VERSION`) | fallback when the pinned commit is not on the GitHub mirror, and a release smoke test |
+
+Both install the pinned CLI release with the release installer rather than
+relying on the npm platform package: the images copy only the manifest and
+lockfile, and `ORDERLY_BIN` pins the binary explicitly.
+
 For Glama, follow [GLAMA.md](GLAMA.md). Glama generates its own image from the
 admin form, so the repository Dockerfiles are for local inspection only. The
 form must pin a release commit that contains the bundled schema; the GitHub
@@ -323,7 +334,7 @@ provenance attestations.
 
 The MCP release is independent of CLI releases, but it pins one: the
 `@orderly.network/cli-*` optional dependencies and the bundled schema move
-together when `package.json` is bumped. CLI **v2.2.0** is the current pin; an
+together when `package.json` is bumped. CLI **v2.1.2** is the current pin; an
 external `ORDERLY_BIN` must be v2.0.1+.
 
 A published Docker image is not provided. The `Dockerfile` is for inspection
