@@ -24,7 +24,7 @@ node dist/index.js setup   # interactive wallet import (needs a TTY)
 
 `ORDERLY_BIN=/path/to/orderly` overrides the bundled binary. The legacy Node CLI
 (v1.0.0) and v2.0.0 do not have `orderly schema`; the minimum is v2.0.1, and the
-current pin is v2.2.0. A bundled binary is never checked against
+current pin is v2.1.2. A bundled binary is never checked against
 `MIN_CLI_VERSION`: `package.json` pins it.
 
 ## Architecture
@@ -46,7 +46,7 @@ src/
 │   ├── locate.ts         # bundled binary -> PATH discovery + schema validation
 │   ├── bundled-cli.ts    # pinned CLI version and platform package map
 │   ├── schema.ts         # manifest parsing/flattening/name normalization
-│   ├── bundled-schema.ts # generated v2.2.0 schema for discovery without a binary
+│   ├── bundled-schema.ts # generated v2.1.2 schema for discovery without a binary
 │   ├── process.ts        # shell-free spawn, timeout, bounded output
 │   └── run.ts            # runOrderly wrapper
 └── tools/
@@ -167,7 +167,7 @@ external `ORDERLY_BIN` genuinely needs a newer CLI.
 
 ## CLI dependency
 
-The MCP pins CLI **v2.2.0** (80 commands) and ships its binary as six npm
+The MCP pins CLI **v2.1.2** (80 commands) and ships its binary as six npm
 platform packages. There is no supported-CLI matrix any more: a bundled binary
 is always the pinned release, and only an explicit `ORDERLY_BIN` override is
 validated against `MIN_CLI_VERSION` (v2.0.1, for developers working against an
@@ -177,6 +177,10 @@ by its `scripts/npm-platforms.mjs` and published by its release workflow.
 When the pinned platform package is missing (unsupported platform, `--no-optional`,
 offline mirror), the MCP falls back to `ORDERLY_BIN`, then `PATH`, then the
 bundled schema in discovery-only mode. `doctor` reports which source won.
+
+Only pin a version whose GitHub release actually has assets. The `v2.2.x` tags
+exist on the mirror without a published release, so the pin is `v2.1.2`; bump it
+after `gh release view vX.Y.Z` lists the six archives.
 
 ## Tests
 

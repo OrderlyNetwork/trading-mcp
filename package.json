@@ -48,12 +48,12 @@
     "@modelcontextprotocol/sdk": "^1.27.1"
   },
   "optionalDependencies": {
-    "@orderly.network/cli-linux-x64": "2.2.0",
-    "@orderly.network/cli-linux-arm64": "2.2.0",
-    "@orderly.network/cli-darwin-x64": "2.2.0",
-    "@orderly.network/cli-darwin-arm64": "2.2.0",
-    "@orderly.network/cli-win32-x64": "2.2.0",
-    "@orderly.network/cli-win32-arm64": "2.2.0"
+    "@orderly.network/cli-linux-x64": "2.1.2",
+    "@orderly.network/cli-linux-arm64": "2.1.2",
+    "@orderly.network/cli-darwin-x64": "2.1.2",
+    "@orderly.network/cli-darwin-arm64": "2.1.2",
+    "@orderly.network/cli-win32-x64": "2.1.2",
+    "@orderly.network/cli-win32-arm64": "2.1.2"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

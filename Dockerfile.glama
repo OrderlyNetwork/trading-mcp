@@ -11,7 +11,7 @@ FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
-    ORDERLY_VERSION=v2.2.0 \
+    ORDERLY_VERSION=v2.1.2 \
     ORDERLY_BIN=/root/.local/bin/orderly
 
 ARG ORDERLY_TRADING_MCP_VERSION=latest
