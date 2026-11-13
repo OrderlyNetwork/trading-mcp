@@ -6,7 +6,7 @@
  * Keep in sync with `dependencies`/`optionalDependencies` in package.json;
  * `scripts/check-cli-pin.mjs` enforces it (prepublishOnly).
  */
-export const BUNDLED_CLI_VERSION = '2.1.2';
+export const BUNDLED_CLI_VERSION = '2.2.2';
 
 /**
  * npm packages that carry a native `orderly` binary, published by the CLI
