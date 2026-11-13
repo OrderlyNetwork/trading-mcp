@@ -32,7 +32,7 @@ Build steps:
 ```json
 [
   "npm install -g pnpm@12.18.0",
-  "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.2.2 sh /tmp/orderly-install.sh",
+  "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.2.3 sh /tmp/orderly-install.sh",
   "ln -sf /root/.local/bin/orderly /usr/local/bin/orderly",
   "pnpm install --frozen-lockfile --ignore-scripts",
   "pnpm build"
@@ -49,7 +49,7 @@ GitHub mirror yet), build from npm instead:
 
 ```json
 [
-  "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.2.2 sh /tmp/orderly-install.sh",
+  "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.2.3 sh /tmp/orderly-install.sh",
   "ln -sf /root/.local/bin/orderly /usr/local/bin/orderly",
   "npm install -g @orderly.network/trading-mcp@<version>"
 ]
@@ -73,7 +73,7 @@ again report only `orderly_status`.
 
 ## What the inspection should show
 
-- `orderly_status` lists `Selected CLI: /root/.local/bin/orderly (v2.2.2)`.
+- `orderly_status` lists `Selected CLI: /root/.local/bin/orderly (v2.2.3)`.
 - `tools/list` returns 17 core tools: the 12 trading tools, `leverage_get`,
   `orderly_commands`, `orderly_read`, `orderly_run`, and `orderly_status`.
 - `market_price` and `symbols` return live testnet data.

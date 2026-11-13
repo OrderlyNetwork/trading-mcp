@@ -179,6 +179,25 @@ importers:
       vitest:
         specifier: ^3.0.0
         version: 3.2.7(@types/node@24.19.2)
+    optionalDependencies:
+      '@orderly.network/cli-darwin-arm64':
+        specifier: 2.2.3
+        version: 2.2.3
+      '@orderly.network/cli-darwin-x64':
+        specifier: 2.2.3
+        version: 2.2.3
+      '@orderly.network/cli-linux-arm64':
+        specifier: 2.2.3
+        version: 2.2.3
+      '@orderly.network/cli-linux-x64':
+        specifier: 2.2.3
+        version: 2.2.3
+      '@orderly.network/cli-win32-arm64':
+        specifier: 2.2.3
+        version: 2.2.3
+      '@orderly.network/cli-win32-x64':
+        specifier: 2.2.3
+        version: 2.2.3
 
 packages:
 
@@ -356,6 +375,36 @@ packages:
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
+
+  '@orderly.network/cli-darwin-arm64@2.2.3':
+    resolution: {integrity: sha512-/JQfcU1sjk75rSdlxkkoTeeoM0tOga552JTVslhM/05Mzd+2Up2E4i1z48dmuCevt0ZR9y99NhkLcVClkeiTkA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@orderly.network/cli-darwin-x64@2.2.3':
+    resolution: {integrity: sha512-skF3kxkrdVe0pduXqpz+zV5L6Y89OoP7UTcWi7GjpZ2m4tk61oVj4OheqRpwvjMBv6iI7+W25yhui3iIBCSjtg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@orderly.network/cli-linux-arm64@2.2.3':
+    resolution: {integrity: sha512-AnlCS8hDfMA74S0nHZbwqXy4ef6QEQNgQrzEY76zz0RwPvic4qlWv/vCl+mpimHtB0jwRF4kWmM48dm6c0MCvw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@orderly.network/cli-linux-x64@2.2.3':
+    resolution: {integrity: sha512-u/bl5Z2mhGKQrXmMnGrIHaTDiVp5q2EKAGKzhCKsY3smWrppZAlcv7gRpYOn0MuPqdrDoQmN53x582GcITiErw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@orderly.network/cli-win32-arm64@2.2.3':
+    resolution: {integrity: sha512-4fNnivq/9lvehV7Z2yLDnuFOq5QcL7fkGLGZTVsV2srEILxWvlUyIhc4RLUYqdSIDBu5mmzxweuHbf+7/p1ePA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@orderly.network/cli-win32-x64@2.2.3':
+    resolution: {integrity: sha512-9njPXyVbpy4cPpa2kdllc+BRd0TkKiMSvLAnJWQvczhPEnmt/DGPU1dtkPpdyV95IrYpveMa0bkrolTNi3A+nw==}
+    cpu: [x64]
+    os: [win32]
 
   '@rollup/rollup-android-arm-eabi@4.67.5':
     resolution: {integrity: sha512-FdWPeulkH+FH+rBzyKBD59tuVN4tRKvmVilSJm0OcnoYsQTpd9UhD78OaPcsYqo2fX6hCwAG0YIjrDLoQ3pR3g==}
@@ -1212,6 +1261,24 @@ snapshots:
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
+
+  '@orderly.network/cli-darwin-arm64@2.2.3':
+    optional: true
+
+  '@orderly.network/cli-darwin-x64@2.2.3':
+    optional: true
+
+  '@orderly.network/cli-linux-arm64@2.2.3':
+    optional: true
+
+  '@orderly.network/cli-linux-x64@2.2.3':
+    optional: true
+
+  '@orderly.network/cli-win32-arm64@2.2.3':
+    optional: true
+
+  '@orderly.network/cli-win32-x64@2.2.3':
+    optional: true
 
   '@rollup/rollup-android-arm-eabi@4.67.5':
     optional: true

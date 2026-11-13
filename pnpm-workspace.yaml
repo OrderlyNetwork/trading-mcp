@@ -1,3 +1,10 @@
 # pnpm 12 blocks dependency build scripts by default; vitest needs esbuild's.
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@orderly.network/cli-darwin-arm64@2.2.3'
+  - '@orderly.network/cli-darwin-x64@2.2.3'
+  - '@orderly.network/cli-linux-arm64@2.2.3'
+  - '@orderly.network/cli-linux-x64@2.2.3'
+  - '@orderly.network/cli-win32-arm64@2.2.3'
+  - '@orderly.network/cli-win32-x64@2.2.3'
