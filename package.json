@@ -1,6 +1,6 @@
 {
   "name": "@orderly.network/trading-mcp",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "mcpName": "io.github.OrderlyNetwork/trading-mcp",
   "repository": {
     "type": "git",
