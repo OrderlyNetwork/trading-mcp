@@ -20,7 +20,7 @@ MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ bundled orderly CL
 ## Requirements
 
 - Node.js >= 20
-- No separate `orderly` install. The pinned CLI (v2.2.3) is installed with the
+- No separate `orderly` install. The pinned CLI (v2.2.4) is installed with the
   package and used before anything on `PATH`.
 - An account to trade with. A fresh wallet takes three tool calls
   (`wallet_create` → `wallet_register` → `wallet_add_key`). To import an
@@ -32,7 +32,7 @@ v2.0.1+; if it is invalid there is no fallback.
 
 If no usable binary is found (unsupported platform, or `npm install
 --no-optional`), the server still advertises the reviewed tool surface from the
-bundled `orderly schema` snapshot (v2.2.3). The tools keep their real schemas so
+bundled `orderly schema` snapshot (v2.2.4). The tools keep their real schemas so
 MCP clients and registries can inspect them, but every call returns an
 install/repair message until a binary is available. Set
 `ORDERLY_MCP_BUNDLED_SCHEMA=0` to restore the fail-closed one-tool mode.
@@ -334,7 +334,7 @@ provenance attestations.
 
 The MCP release is independent of CLI releases, but it pins one: the
 `@orderly.network/cli-*` optional dependencies and the bundled schema move
-together when `package.json` is bumped. CLI **v2.2.3** is the current pin; an
+together when `package.json` is bumped. CLI **v2.2.4** is the current pin; an
 external `ORDERLY_BIN` must be v2.0.1+.
 
 A published Docker image is not provided. The `Dockerfile` is for inspection

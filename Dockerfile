@@ -13,7 +13,7 @@ FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
-    ORDERLY_VERSION=v2.2.3 \
+    ORDERLY_VERSION=v2.2.4 \
     ORDERLY_BIN=/root/.local/bin/orderly
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
