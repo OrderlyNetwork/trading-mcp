@@ -31,6 +31,7 @@ Build steps:
 
 ```json
 [
+  "apt-get update && apt-get install -y --no-install-recommends ca-certificates curl",
   "npm install -g pnpm@12.18.0",
   "curl -fsSL https://orderly.network/cli.sh -o /tmp/orderly-install.sh && ORDERLY_VERSION=v2.2.4 sh /tmp/orderly-install.sh",
   "ln -sf /root/.local/bin/orderly /usr/local/bin/orderly",
@@ -39,13 +40,24 @@ Build steps:
 ]
 ```
 
-The generated CMD becomes `mcp-proxy -- node dist/index.js`. Do not add
-`--sse`: Glama wraps the stdio server itself.
+The first step is only a safety net: `debian:trixie-slim` has no `curl`, and
+the CLI installer needs it. The generated CMD becomes
+`mcp-proxy -- node dist/index.js`. Do not add `--sse`: Glama wraps the stdio
+server itself.
+
+## Claim the listing
+
+The repository belongs to the `OrderlyNetwork` organization, so Glama requires
+`glama.json` at the repository root on the GitHub default branch. The claim flow
+reads `master`, not a tag: if the file is only on GitLab, claiming fails without
+a useful error. Once `mirror_github_branch` has pushed `main` to `master`, click
+**Claim**, sign in with a GitHub account listed in `glama.json`, and the admin
+pages appear.
 
 ### Fallback: published npm package
 
 If the source build is not usable (for example, the pinned commit is not on the
-GitHub mirror yet), build from npm instead:
+GitHub default branch yet), build from npm instead:
 
 ```json
 [
@@ -60,9 +72,9 @@ empty. Replace `<version>` with the release that contains the bundled schema.
 
 ## Why pin the SHA
 
-Glama clones `github.com/OrderlyNetwork/trading-mcp`. That mirror is updated
-with release tags, not every commit, and its `master` branch can lag behind
-GitLab. After publishing a release:
+Glama clones `github.com/OrderlyNetwork/trading-mcp`. `mirror_github_branch`
+keeps its `master` branch at the latest GitLab `main` commit, and
+`mirror_github_tag` mirrors release tags. After publishing a release:
 
 1. Get the release commit with `git rev-parse vX.Y.Z^{commit}`.
 2. Put that SHA in **Pinned commit SHA**.
@@ -74,8 +86,10 @@ again report only `orderly_status`.
 ## What the inspection should show
 
 - `orderly_status` lists `Selected CLI: /root/.local/bin/orderly (v2.2.4)`.
-- `tools/list` returns 17 core tools: the 12 trading tools, `leverage_get`,
-  `orderly_commands`, `orderly_read`, `orderly_run`, and `orderly_status`.
+- `tools/list` returns 20 core tools: the 12 trading tools, the 3 wallet
+  onboarding tools (`wallet_create`, `wallet_register`, `wallet_add_key`),
+  `leverage_get`, `orderly_commands`, `orderly_read`, `orderly_run`, and
+  `orderly_status`.
 - `market_price` and `symbols` return live testnet data.
 - Authenticated calls (`positions_list`, `account_balance`) fail with
   "No accounts found" because the inspection container has no keychain entries.

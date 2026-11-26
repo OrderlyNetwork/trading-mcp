@@ -48,8 +48,8 @@ npm_major_alpha:
 npm_major_stable:
   needs: [verify]
 
-# Push only the release tag to GitHub. GitHub Actions publishes the MCP
-# registry from the tag; the branch itself stays canonical on GitLab.
+# Push the release tag; GitHub Actions publishes the MCP registry from it.
+# The default branch is mirrored separately by mirror_github_branch.
 mirror_github_tag:
   stage: release
   image:
@@ -61,6 +61,26 @@ mirror_github_tag:
     - test -n "$GITHUB_MIRROR_TOKEN"
     - git fetch --tags origin
     - git push "https://x-access-token:${GITHUB_MIRROR_TOKEN}@github.com/OrderlyNetwork/trading-mcp.git" "refs/tags/${CI_COMMIT_TAG}:refs/tags/${CI_COMMIT_TAG}"
+  tags:
+    - dev
+    - build
+
+# Glama builds the default branch, so a release tag that is not on master is
+# invisible to it. Mirror every push to main, plus the tag pipeline, which
+# covers a release commit whose main pipeline was skipped. The tag job above
+# still pushes the tag that the registry workflow needs.
+mirror_github_branch:
+  stage: release
+  image:
+    name: node:22.23.4
+  needs: []
+  resource_group: mirror-github-branch
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_TAG'
+  script:
+    - test -n "$GITHUB_MIRROR_TOKEN"
+    - git push "https://x-access-token:${GITHUB_MIRROR_TOKEN}@github.com/OrderlyNetwork/trading-mcp.git" "HEAD:refs/heads/master"
   tags:
     - dev
     - build

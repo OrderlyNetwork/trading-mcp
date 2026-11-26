@@ -153,13 +153,14 @@ external `ORDERLY_BIN` genuinely needs a newer CLI.
   script, every version in `server.json`; commits `Release X.Y.Z`; tags
   `vX.Y.Z`; pushes to GitLab; and publishes to npm. Do not bump or tag
   manually.
-- `mirror_github_tag` pushes release tags to GitHub. `publish-registry.yaml`
-  validates `server.json`, waits for npm, then runs `mcp-publisher publish`
-  with GitHub OIDC. `.github/workflows/release.yaml` was removed so npm is not
-  published twice.
+- `mirror_github_branch` mirrors every `main` push to GitHub `master`, and
+  `mirror_github_tag` pushes release tags. `publish-registry.yaml` validates
+  `server.json`, waits for npm, then runs `mcp-publisher publish` with GitHub
+  OIDC. `.github/workflows/release.yaml` was removed so npm is not published
+  twice.
 - After a release, update Glama's pinned commit SHA and build steps (see
-  `GLAMA.md`). Glama scans the GitHub mirror, whose `master` branch can lag the
-  release tag.
+  `GLAMA.md`). Glama scans the GitHub `master` branch, which the branch mirror
+  keeps current.
 - Required GitLab CI/CD variables: `PUBLIC_NPM_REGISTRY`, `PUBLIC_NPM_TOKEN`,
   `GIT_USERNAME`, `GIT_TOKEN`, `GITHUB_MIRROR_TOKEN`. Optional:
   `INTERNAL_NPM_REGISTRY`, `INTERNAL_NPM_TOKEN`, `SLACK_WEBHOOK_URL`.

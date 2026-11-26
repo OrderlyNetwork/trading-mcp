@@ -291,7 +291,7 @@ Two Dockerfiles, for two different inputs:
 | File | Builds from | Use |
 | --- | --- | --- |
 | `Dockerfile` | this repository's source (`COPY src`) | local inspection; the same steps as Glama's source build |
-| `Dockerfile.glama` | the published npm package (`ARG ORDERLY_TRADING_MCP_VERSION`) | fallback when the pinned commit is not on the GitHub mirror, and a release smoke test |
+| `Dockerfile.glama` | the published npm package (`ARG ORDERLY_TRADING_MCP_VERSION`) | fallback when the pinned commit is not on the default branch, and a release smoke test |
 
 Both install the pinned CLI release with the release installer rather than
 relying on the npm platform package: the images copy only the manifest and
@@ -299,8 +299,9 @@ lockfile, and `ORDERLY_BIN` pins the binary explicitly.
 
 For Glama, follow [GLAMA.md](GLAMA.md). Glama generates its own image from the
 admin form, so the repository Dockerfiles are for local inspection only. The
-form must pin a release commit that contains the bundled schema; the GitHub
-`master` mirror can lag behind GitLab.
+form must pin a release commit that contains the bundled schema;
+`mirror_github_branch` keeps the GitHub `master` branch at the latest `main`
+commit.
 
 ## Releasing
 
@@ -313,11 +314,13 @@ on a `verify` job (typecheck, tests, build, pack).
    `npm_minor_stable`). The job bumps `package.json` and `server.json`,
    commits `Release X.Y.Z`, tags `vX.Y.Z`, pushes to GitLab, and publishes to
    npm.
-3. `mirror_github_tag` pushes the release tag to GitHub.
+3. `mirror_github_branch` pushes `main` to GitHub `master`, and
+   `mirror_github_tag` pushes the release tag.
    `.github/workflows/publish-registry.yaml` validates `server.json`, waits for
    the npm version, then publishes the MCP registry with GitHub OIDC.
 4. Update Glama's pinned commit SHA and build steps ([GLAMA.md](GLAMA.md)).
-   Glama scans the GitHub mirror, whose `master` branch can lag the release tag.
+   Glama scans the GitHub `master` branch, which the branch mirror keeps at the
+   release commit.
 
 Do not bump versions or create tags manually. The `version` lifecycle script
 (`scripts/sync-server-version.mjs`) keeps `server.json` in sync during the
@@ -328,9 +331,9 @@ Required GitLab CI/CD variables: `PUBLIC_NPM_REGISTRY`, `PUBLIC_NPM_TOKEN`,
 `GIT_USERNAME`, `GIT_TOKEN`, `GITHUB_MIRROR_TOKEN`. Optional:
 `INTERNAL_NPM_REGISTRY`, `INTERNAL_NPM_TOKEN`, `SLACK_WEBHOOK_URL`.
 
-GitLab is the canonical repository; GitHub receives release tags only. The
-shared pipeline runs plain `npm publish`, so releases no longer carry npm
-provenance attestations.
+GitLab is the canonical repository; GitHub receives the `main` branch and
+release tags. The shared pipeline runs plain `npm publish`, so releases no
+longer carry npm provenance attestations.
 
 The MCP release is independent of CLI releases, but it pins one: the
 `@orderly.network/cli-*` optional dependencies and the bundled schema move
