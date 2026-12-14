@@ -1,7 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.OrderlyNetwork/trading-mcp",
-  "description": "Orderly Network trading MCP server backed by the orderly CLI. Keys stay in the OS keychain.",
+  "title": "Orderly Trading MCP",
+  "description": "Orderly trading MCP: perpetual futures, market data, orderbook, positions, orders via orderly CLI.",
+  "websiteUrl": "https://orderly.network",
   "repository": {
     "url": "https://github.com/OrderlyNetwork/trading-mcp",
     "source": "github"
