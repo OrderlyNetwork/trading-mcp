@@ -56,6 +56,23 @@ describe('MCP protocol', () => {
     });
   });
 
+  it('publishes safety instructions and reference links', async () => {
+    await withClient({}, async (client) => {
+      const instructions = client.getInstructions() ?? '';
+      expect(instructions).toContain('local stdio MCP server');
+      expect(instructions).toContain('OS keychain');
+      expect(instructions).toContain('ORDERLY_MCP_READ_ONLY=1');
+      expect(instructions).toContain('ORDERLY_MCP_NETWORK=testnet');
+      expect(instructions).toContain('explicit user approval');
+      expect(instructions).toContain('mutation allowlist');
+      expect(instructions).toContain('https://mcp.orderly.network/');
+      expect(instructions).toContain(
+        'https://orderly.network/docs/ai-agents/overview'
+      );
+      expect(instructions).toContain('https://orderly.network/skill.md');
+    });
+  });
+
   it('runs read-only commands through orderly_read', async () => {
     await withClient({}, async (client) => {
       const { tools } = await client.listTools();

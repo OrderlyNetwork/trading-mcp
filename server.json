@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.OrderlyNetwork/trading-mcp",
   "title": "Orderly Trading MCP",
-  "description": "Orderly trading MCP: perpetual futures, market data, orderbook, positions, orders via orderly CLI.",
-  "websiteUrl": "https://orderly.network",
+  "description": "Orderly Network trading via local orderly CLI: perps, Predict, algo orders, positions, market data.",
+  "websiteUrl": "https://orderly.network/docs/ai-agents/trading-mcp",
   "repository": {
     "url": "https://github.com/OrderlyNetwork/trading-mcp",
     "source": "github"

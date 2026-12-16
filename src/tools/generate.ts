@@ -202,7 +202,12 @@ function generatedDescription(cmd: SchemaCommand): string {
     ? 'Mutating command.'
     : 'Read-only command.';
   const body = longAbout && longAbout !== about ? `\n\n${longAbout}` : '';
-  return `${lead} ${about}${body}\n\nUsage: ${commandUsage(
+  const guidance = cmd.mutates
+    ? supportsDryRun(cmd)
+      ? 'Use it only when this account change is needed; call it with dry_run=true first to preview the exact request, then repeat with dry_run=false after the user approves.'
+      : 'Use it only when this account change is needed; it has no dry-run preview, so confirm with the user before executing.'
+    : 'Use it when you need this data without changing account state.';
+  return `${lead} ${about}${body}\n\n${guidance}\n\nUsage: ${commandUsage(
     cmd
   )}. Call orderly_commands for the complete argument spec.`;
 }

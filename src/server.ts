@@ -91,14 +91,19 @@ function cliUnavailableResult(name: string, ctx: ServerContext): ToolResult {
 
 function buildInstructions(ctx: ServerContext): string {
   const lines = [
-    'Orderly Network trading via the locally installed `orderly` CLI. Private keys live in the OS keychain; this server never sees them and never signs.',
+    'Orderly Network trading via the locally installed `orderly` CLI. This is a local stdio MCP server (no HTTP transport); private keys live in the OS keychain, this server never sees them and never signs.',
     '',
-    '- Call auth_list first when the account ID is unknown.',
-    '- Before any mutating call, call it with dry_run=true when supported, show the user the exact request, then repeat with dry_run=false.',
+    'Safety and workflow:',
+    '- Read-only/testnet first: call orderly_status, then auth_list when the account ID is unknown. Set ORDERLY_MCP_READ_ONLY=1 to disable every mutation and ORDERLY_MCP_NETWORK=testnet to force testnet while exploring.',
+    '- Profiles (core, predict, algo, all, full; default core) control the dedicated tool surface; mutations are fail-closed to a reviewed mutation allowlist, and wallet onboarding is available in every profile unless read-only mode is on.',
+    '- Require explicit user approval before any mainnet mutation (orders, cancels, leverage changes, PnL settlement, withdrawals or onboarding). Mainnet mutations are enabled by server config by default, so never assume approval.',
+    '- Before any mutating call, call it with dry_run=true when supported, show the user the exact request, then repeat with dry_run=false only after the user approves.',
     '- No account yet? Onboard in order: wallet_create (ask the user for EVM or SOL), wallet_register (ask for the broker ID), wallet_add_key. Then use the returned accountId.',
-    '- For tasks without a dedicated tool, call orderly_commands then orderly_run. Never guess argument names.',
+    '- For tasks without a dedicated tool, call orderly_commands then orderly_run; use orderly_read for read-only CLI commands. Never guess argument names. orderly_run follows the same mutation allowlist; set ORDERLY_MCP_STRICT_PROFILE=1 to restrict it to the selected profile.',
     '- Symbols are uppercase, e.g. PERP_ETH_USDC. Predict round symbols come from predict_rounds; never construct or reuse one.',
     '- Importing an existing wallet, exporting keys and removing keys are not tools here; the user does those in a terminal with `orderly-trading-mcp setup` or the CLI.',
+    '',
+    'Reference: hosted read-only Orderly MCP at https://mcp.orderly.network/ (docs/API/SDK lookup and keyless read-only data, no auth); docs at https://orderly.network/docs/ai-agents/overview and https://orderly.network/docs/ai-agents/trading-mcp; onboarding runbook at https://orderly.network/skill.md.',
     '',
     `Profile: ${ctx.config.profile}. Read-only: ${
       ctx.config.readOnly ? 'yes' : 'no'

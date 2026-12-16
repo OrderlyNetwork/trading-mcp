@@ -14,6 +14,26 @@ Do not reuse the `OrderlyNetwork/orderly-mcp` Dockerfile that runs
 `dist/cli/index.js`; that is the documentation/SDK server. This listing is
 `OrderlyNetwork/trading-mcp` and runs `dist/index.js`.
 
+## Documentation and safety
+
+- [AI agents overview](https://orderly.network/docs/ai-agents/overview) and
+  [Orderly Trading MCP docs](https://orderly.network/docs/ai-agents/trading-mcp) —
+  choose the right Orderly surface and read the install, client and safety
+  reference.
+- [Onboarding runbook (`skill.md`)](https://orderly.network/skill.md) — a
+  one-time platform and setup read for agents.
+- **Hosted read-only reference MCP:** <https://mcp.orderly.network/> — docs,
+  API/SDK lookup and keyless read-only market data over Streamable HTTP (no
+  auth, no install). It is not this trading server.
+
+The Glama inspection container has no keychain entries, so only public
+read-only calls succeed. When run locally with credentials, this server can
+mutate accounts: start with `ORDERLY_MCP_READ_ONLY=1` and
+`ORDERLY_MCP_NETWORK=testnet`, preview supported mutations with `dry_run: true`,
+and require explicit user approval before mainnet mutations. Mutations are
+fail-closed to a reviewed allowlist and profiles; see the docs and README for
+details.
+
 ## Form values
 
 | Field | Value |

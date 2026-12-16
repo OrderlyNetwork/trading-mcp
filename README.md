@@ -17,6 +17,31 @@ MCP client ⇄ stdio ⇄ orderly-trading-mcp ⇄ execFile ⇄ bundled orderly CL
                                                         ↳ OS keychain
 ```
 
+## Quickstart and safety
+
+- [AI agents overview](https://orderly.network/docs/ai-agents/overview) — how the
+  hosted read-only reference MCP, this Trading MCP, the `orderly` CLI and agent
+  skills fit together.
+- [Orderly Trading MCP docs](https://orderly.network/docs/ai-agents/trading-mcp) —
+  install, client configs, tools and the full safety model.
+- [Onboarding runbook (`skill.md`)](https://orderly.network/skill.md) — platform
+  overview and safe setup flow; a one-time read for agents.
+- **Hosted read-only reference MCP:** <https://mcp.orderly.network/> — docs,
+  REST/WebSocket and SDK reference, contract addresses and keyless read-only
+  market data over Streamable HTTP (no auth, no install, no trading). This
+  package is the separate local stdio server for live account and trading
+  operations.
+
+**Read-only vs mutation safety.** Start with `ORDERLY_MCP_READ_ONLY=1` and
+`ORDERLY_MCP_NETWORK=testnet` while exploring: read-only mode exposes only
+non-mutating tools and rejects mutations through `orderly_run`. When read-only
+mode is off, mutations remain fail-closed to an explicit, reviewed allowlist
+(wallet onboarding is available in every profile; withdrawals and faucet
+commands only appear in the `full` profile). Mainnet mutations are enabled by
+default unless `ORDERLY_MCP_ALLOW_MAINNET=0`, so preview with `dry_run: true`
+where supported and require explicit user approval before any mainnet order,
+cancellation, leverage change, PnL settlement, withdrawal or onboarding call.
+
 ## Requirements
 
 - Node.js >= 20
@@ -50,9 +75,11 @@ profile/network, and the accounts visible in the keychain.
 ## Client configuration
 
 The bundled CLI is resolved from this package's own `node_modules`, so the
-minimal configuration needs no environment at all. If the keychain has multiple
-accounts, set `ORDERLY_MCP_ACCOUNT` to the account ID you want as the default.
-Set `ORDERLY_BIN` only when you want to pin an external CLI binary.
+minimal configuration needs no environment at all. To start read-only on
+testnet, add `ORDERLY_MCP_READ_ONLY=1` and `ORDERLY_MCP_NETWORK=testnet` to the
+server's `env` block (or `environment` in OpenCode). If the keychain has
+multiple accounts, set `ORDERLY_MCP_ACCOUNT` to the account ID you want as the
+default. Set `ORDERLY_BIN` only when you want to pin an external CLI binary.
 
 **Claude Code / Cursor** (`.mcp.json` or `.cursor/mcp.json`):
 
