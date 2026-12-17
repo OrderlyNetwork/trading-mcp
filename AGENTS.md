@@ -153,6 +153,11 @@ external `ORDERLY_BIN` genuinely needs a newer CLI.
   script, every version in `server.json`; commits `Release X.Y.Z`; tags
   `vX.Y.Z`; pushes to GitLab; and publishes to npm. Do not bump or tag
   manually.
+- The repo `npm-release` script (`scripts/npm-release.mjs`) authenticates
+  `origin` for self-hosted GitLab before delegating to
+  `@orderly.network/npm-release`, then pushes the release commit and tag
+  explicitly. The shared helper only rewrites remotes for github.com and
+  gitlab.com, and swallows a push failure that happens after npm publish.
 - `mirror_github_branch` mirrors every `main` push to GitHub `master`, and
   `mirror_github_tag` pushes release tags. `publish-registry.yaml` validates
   `server.json`, waits for npm, then runs `mcp-publisher publish` with GitHub
